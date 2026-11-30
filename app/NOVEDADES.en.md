@@ -2,6 +2,10 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.21
+
+- **Windows program 1.0.3:** the installer now closes the previous version by itself even if it is still open, so the "Error opening file for writing" message no longer appears.
+
 ## 1.0.20
 - **Settings fixed:** when opening Settings, the browser filled the search box at the top with a
   saved username (for example «admin») and took you out of Settings. That no longer happens.
