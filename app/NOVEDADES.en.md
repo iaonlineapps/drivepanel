@@ -2,6 +2,12 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.24
+
+- **Faster sync from the browser:** whatever you put in the folder is uploaded within seconds. Large files upload once they finish copying.
+- At the top, next to "Refresh the page", an indicator always shows the status: Synced, Uploading, Copying or "Press to sync".
+- If Chrome removes the folder permission after a while in the background, one click in DrivePanel resumes it. Choose "Allow on every visit" so it stops asking.
+
 ## 1.0.23
 
 - **Sync from the browser:** you can now see what is uploading in the same panel as normal uploads, with percentage, speed and graph.

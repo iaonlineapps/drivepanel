@@ -5,6 +5,12 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.24
+
+- **Sincronizar desde el navegador, más rápido:** lo que metes en la carpeta se sube en unos segundos. Los archivos grandes se suben cuando terminan de copiarse.
+- Arriba, junto a «Actualizar la página», un indicador dice siempre cómo va: Sincronizado, Subiendo, Copiando o «Pulsa para sincronizar».
+- Si Chrome quita el permiso de la carpeta tras un rato en segundo plano, basta un clic en DrivePanel para seguir. Elige «Permitir en cada visita» para que no vuelva a preguntar.
+
 ## 1.0.23
 
 - **Sincronizar desde el navegador:** ahora se ve lo que se está subiendo en el mismo panel que las subidas normales, con porcentaje, velocidad y gráfico.

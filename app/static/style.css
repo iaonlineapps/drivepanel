@@ -580,3 +580,9 @@ input.secret{-webkit-text-security:disc;text-security:disc}
 .ws-btns{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .ws-banner{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:center;max-width:min(640px,calc(100% - 32px));background:var(--panel,#fff);color:var(--text);border:1px solid var(--line,#dadce0);border-radius:14px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
 .ws-banner span{flex:1;font-size:14px}
+.ws-chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.ws-chip.hidden{display:none}
+.ws-chip.ok{border-color:var(--ok)}
+.ws-chip.busy{border-color:var(--accent);color:var(--accent)}
+.ws-chip.warn{border-color:var(--danger);color:var(--danger)}
+@media (max-width:700px){.ws-chip-t{display:none}.ws-chip{padding:0 10px}}

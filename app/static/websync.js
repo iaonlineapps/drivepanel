@@ -16,7 +16,7 @@ const WS = {
   ok: typeof window.showDirectoryPicker === 'function' && window.isSecureContext !== false
       && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && !(window.DPAndroid),
   pairs: [], state: {}, running: false, timer: null, lastReport: 0, reportKey: '',
-  EVERY: 60 * 1000, MASS: 20,
+  EVERY: 10 * 1000, obs: null, MASS: 20, prev: {}, install: null,
 };
 const WS_SKIP = /^(~\$|\.~lock|desktop\.ini$|thumbs\.db$|\.ds_store$)|\.(tmp|crdownload|part|partial)$/i;
 
@@ -78,7 +78,7 @@ async function wsAddFolder() {
   if (!remote) { toast(t('Elige una carpeta de destino')); return false; }
   if (r.dev) wsSetName(r.dev);
   WS.pairs.push({id: Math.random().toString(36).slice(2, 10), name: h.name, remote, handle: h});
-  await wsSave(); toast(t('Carpeta añadida: empieza a subir')); wsSoon(500); return true;
+  await wsSave(); wsChipInit(); toast(t('Carpeta añadida: empieza a subir')); wsSoon(500); return true;
 }
 async function wsRemove(id) {
   WS.pairs = WS.pairs.filter(p => p.id !== id); delete WS.state[id];
@@ -134,6 +134,15 @@ async function wsPair(p) {
   const man = (await wsGet('man:' + p.id).catch(() => null)) || {};
   const sig = f => f.size + '|' + f.lastModified;
   let todo = [...cur].filter(([rel, f]) => man[rel] !== sig(f));
+  // un archivo que se está copiando a la carpeta (por ejemplo uno de 3 GB) va creciendo:
+  // solo se sube cuando tiene el mismo tamaño y fecha que en la comprobación anterior
+  const prev = WS.prev[p.id] || {}, now = {};
+  todo.forEach(([rel, f]) => now[rel] = sig(f));
+  WS.prev[p.id] = now;
+  const growing = todo.filter(([rel, f]) => prev[rel] !== sig(f));
+  todo = todo.filter(([rel, f]) => prev[rel] === sig(f));
+  st.waiting = growing.length;
+  if (growing.length) WS.again = true;
   // archivos que aún no constan como subidos: si en DrivePanel ya hay uno igual, no se repite
   const unknown = todo.filter(([rel]) => !(rel in man));
   for (let i = 0; i < unknown.length; i += 2000) {
@@ -146,7 +155,7 @@ async function wsPair(p) {
   }
   todo = todo.filter(([rel, f]) => man[rel] !== sig(f));
   const gone = Object.keys(man).filter(rel => !cur.has(rel));
-  st.files = cur.size; st.pending = todo.length; st.state = todo.length ? 'busy' : 'ok'; st.error = ''; wsPaint();
+  st.files = cur.size; st.pending = todo.length; st.state = todo.length ? 'busy' : growing.length ? 'waiting' : 'ok'; st.error = ''; wsPaint();
   // se suben con el mismo panel que las subidas normales: porcentaje, velocidad y gráfico
   let n = 0;
   if (todo.length) {
@@ -169,23 +178,46 @@ async function wsPair(p) {
     else { await wsTrash(gone.map(rel => p.remote + '/' + rel)); gone.forEach(rel => delete man[rel]); st.allowMass = false; st.gone = 0; }
   }
   await wsSet('man:' + p.id, man).catch(() => {});
-  if (st.state === 'busy') st.state = st.error ? 'error' : 'ok';
+  if (st.state === 'busy' || st.state === 'waiting') st.state = st.error ? 'error' : st.waiting ? 'waiting' : 'ok';
   st.last = Date.now();
   if (n && typeof load === 'function' && S.view === 'drive' && (S.path === p.remote || S.path.startsWith(p.remote + '/') || p.remote.startsWith(S.path))) load();
 }
 async function wsRound() {
   if (WS.running || !S.me || !WS.pairs.length) return;
   const run = async () => {
-    WS.running = true;
+    WS.running = true; WS.again = false; const t0 = Date.now();
     try { for (const p of [...WS.pairs]) if (WS.pairs.includes(p)) await wsPair(p); }
-    finally { WS.running = false; }
+    finally { WS.running = false; WS.took = Date.now() - t0; }
+    wsWatch();
     wsBanner(); wsReport(); wsPaint();
   };
   // con varias pestañas de DrivePanel abiertas, solo sincroniza una
   if (navigator.locks) await navigator.locks.request('dp-websync', {ifAvailable: true}, l => l ? run() : null);
   else await run();
 }
-function wsSoon(ms = WS.EVERY) { clearTimeout(WS.timer); WS.timer = setTimeout(async () => { await wsRound().catch(() => {}); wsSoon(); }, ms); }
+function wsSoon(ms = WS.EVERY) {
+  clearTimeout(WS.timer);
+  WS.timer = setTimeout(async () => {
+    await wsRound().catch(() => {});
+    // si el navegador avisa de los cambios al momento, la revisión periódica es solo de respaldo
+    const base = WS.obs ? 60 * 1000 : WS.EVERY;
+    wsSoon(WS.again ? 3000 : Math.max(base, (WS.took || 0) * 5));
+  }, ms);
+}
+/* Aviso al momento: con FileSystemObserver (Chrome nuevo) el navegador dice en cuanto algo
+   cambia en la carpeta y se revisa enseguida. Si no lo tiene, se revisa cada 10 segundos. */
+function wsWatch() {
+  if (typeof window.FileSystemObserver !== 'function') return;
+  if (!WS.obs) {
+    try { WS.obs = new FileSystemObserver(() => { clearTimeout(WS.obsT); WS.obsT = setTimeout(() => WS.running ? (WS.again = true) : wsSoon(0), 1500); }); }
+    catch (e) { WS.obs = null; return; }
+    WS.watched = new Set();
+  }
+  WS.pairs.forEach(async p => {
+    if (WS.watched.has(p.id) || p.paused || await wsPerm(p) !== 'granted') return;
+    try { await WS.obs.observe(p.handle, {recursive: true}); WS.watched.add(p.id); } catch (e) {}
+  });
+}
 
 /* avisa al servidor de qué carpetas se sincronizan desde aquí (sale en «Tus dispositivos») */
 function wsReport(force) {
@@ -203,7 +235,8 @@ function wsStateText(p) {
   const s = WS.state[p.id] || {};
   switch (s.state) {
     case 'busy': return `⏫ ${t('Subiendo… {n} pendientes', {n: s.pending})}`;
-    case 'ok': return `✅ ${t('Todo al día')} · ${t('{n} archivos', {n: s.files})}`;
+    case 'waiting': return `⏳ ${t('Esperando a que termine de copiarse: {n} archivos', {n: s.waiting})}`;
+    case 'ok': return `✅ ${t('Todo al día')} · ${t('{n} archivos', {n: s.files})}${s.last ? ' · ' + t('comprobado {when}', {when: ago(s.last / 1000)}) : ''}`;
     case 'paused': return `⏸️ ${t('En pausa')}`;
     case 'permission': return `🔒 ${t('Falta dar permiso: pulsa «Continuar»')}`;
     case 'nofolder': return `⚠️ ${t('No encuentro la carpeta en el ordenador')}`;
@@ -229,9 +262,12 @@ function wsHtml() {
         <button class="icon-btn" data-ws="del" data-id="${p.id}" title="${t('Dejar de sincronizar')}">${ic('close')}</button></div></div>`;
   }).join('');
   return `${rows}<p><button class="btn primary" data-ws="add">${ic('folderAdd')} ${t('Elegir carpeta de este ordenador')}</button></p>
-    <p class="pcsync-note">${t('Sube mientras DrivePanel esté abierto en este navegador (puede estar minimizado). No hace falta instalar nada.')}</p>`;
+    <p class="pcsync-note">${t('Sube mientras DrivePanel esté abierto en este navegador (puede estar minimizado). No hace falta instalar nada.')}</p>
+    ${WS.install ? `<p><button class="btn" data-ws="install">${ic('download')} ${t('Abrir DrivePanel como aplicación (recomendado)')}</button></p>
+      <p class="pcsync-note">${t('Así tiene su propia ventana y Chrome no vuelve a pedir permiso para la carpeta.')}</p>` : ''}`;
 }
 function wsPaint() {
+  wsChip();
   const box = $('#wsBox'); if (!box) return;
   box.innerHTML = wsHtml(); paintIcons(box);
 }
@@ -241,6 +277,7 @@ async function wsClick(e) {
   switch (b.dataset.ws) {
     case 'add': await wsAddFolder(); pcSyncDialog(); break;
     case 'perm': await wsAskAll(); wsPaint(); break;
+    case 'install': if (WS.install) { WS.install.prompt(); WS.install = null; wsPaint(); } break;
     case 'pause': if (p) { p.paused = !p.paused; await wsSave(); (WS.state[p.id] = WS.state[p.id] || {}).state = p.paused ? 'paused' : ''; wsPaint(); wsSoon(300); } break;
     case 'mass': if (p) { (WS.state[p.id] = WS.state[p.id] || {}).allowMass = true; wsSoon(100); } break;
     case 'del':
@@ -249,12 +286,45 @@ async function wsClick(e) {
   }
 }
 
+/* indicador arriba (junto a «Actualizar la página»): siempre se ve qué hace la sincronización */
+async function wsChip() {
+  const b = $('#wsChip'); if (!b) return;
+  if (!WS.ok || !WS.pairs.length) { b.classList.add('hidden'); return; }
+  const sts = WS.pairs.map(p => WS.state[p.id] || {});
+  let need = false; for (const p of WS.pairs) if (!p.paused && await wsPerm(p) !== 'granted') need = true;
+  const pending = sts.reduce((a, s) => a + (s.state === 'busy' ? s.pending || 0 : 0), 0);
+  const [icon, txt, cls] = need ? ['🔒', t('Pulsa para sincronizar'), 'warn']
+    : pending ? ['⏫', t('Subiendo {n}', {n: pending}), 'busy']
+    : sts.some(s => s.state === 'waiting') ? ['⏳', t('Copiando…'), 'busy']
+    : sts.some(s => ['error', 'nofolder', 'confirm'].includes(s.state)) ? ['⚠️', t('Revisar'), 'warn']
+    : WS.pairs.every(p => p.paused) ? ['⏸️', t('En pausa'), ''] : ['✅', t('Sincronizado'), 'ok'];
+  b.className = 'ws-chip ' + cls; b.innerHTML = `<span>${icon}</span><span class="ws-chip-t">${esc(txt)}</span>`;
+  b.title = t('Sincronizar carpetas');
+  b.dataset.need = need ? '1' : '';
+}
+function wsChipInit() {
+  if ($('#wsChip')) return;
+  const b = document.createElement('button'); b.id = 'wsChip'; b.className = 'ws-chip hidden';
+  const ref = $('#reloadPageBtn'); ref && ref.parentNode.insertBefore(b, ref);
+  b.onclick = () => b.dataset.need ? wsAskAll() : pcSyncDialog();
+}
+// Chrome quita el permiso de la carpeta si la pestaña pasa un rato en segundo plano.
+// Al volver, el primer clic en DrivePanel lo vuelve a pedir (sale «Permitir en cada visita»).
+document.addEventListener('pointerdown', async () => {
+  if (!WS.ok || !WS.pairs.length || WS.asking) return;
+  let need = false; for (const p of WS.pairs) if (!p.paused && await wsPerm(p) === 'prompt') need = true;
+  if (!need) return;
+  WS.asking = true; try { await wsAskAll(); } finally { WS.asking = false; }
+}, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && WS.pairs.length) { wsBanner(); wsChip(); wsSoon(1000); } });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); WS.install = e; });
+
 /* al entrar en DrivePanel: carga las carpetas y empieza */
 async function wsStart() {
   if (!WS.ok || !S.me) return;
   await wsLoad().catch(() => {});
   if (!WS.pairs.length) return;
-  wsBanner(); wsSoon(3000);
+  wsChipInit(); wsChip(); wsBanner(); wsSoon(2000);
 }
 window.addEventListener('beforeunload', e => {
   if (WS.running && Object.values(WS.state).some(s => s.state === 'busy' && s.pending > 0)) { e.preventDefault(); e.returnValue = ''; }

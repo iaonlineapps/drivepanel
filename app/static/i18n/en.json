@@ -753,5 +753,14 @@
  "Este ordenador, sin instalar nada": "This computer, nothing to install",
  "Programa para Windows (opcional)": "Windows program (optional)",
  "Solo si quieres que suba aunque el navegador esté cerrado. Algunos antivirus lo avisan porque es un programa nuevo sin firma de pago: es un falso aviso.": "Only if you want it to upload even with the browser closed. Some antivirus programs flag it because it's a new program without a paid signature: it's a false alarm.",
- "Sincronizando «{name}»: {n} archivos para subir": "Syncing \"{name}\": {n} files to upload"
+ "Sincronizando «{name}»: {n} archivos para subir": "Syncing \"{name}\": {n} files to upload",
+ "Esperando a que termine de copiarse: {n} archivos": "Waiting for {n} files to finish copying",
+ "comprobado {when}": "checked {when}",
+ "Abrir DrivePanel como aplicación (recomendado)": "Open DrivePanel as an app (recommended)",
+ "Así tiene su propia ventana y Chrome no vuelve a pedir permiso para la carpeta.": "It gets its own window and Chrome stops asking for folder permission again.",
+ "Pulsa para sincronizar": "Press to sync",
+ "Subiendo {n}": "Uploading {n}",
+ "Copiando…": "Copying…",
+ "Revisar": "Check",
+ "Sincronizado": "Synced"
 }
