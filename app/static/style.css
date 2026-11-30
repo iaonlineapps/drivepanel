@@ -571,3 +571,12 @@ table.list{width:100%;border-collapse:collapse}
 .pcsync-local{color:var(--muted)}
 .pcsync-android{font-size:13px}
 input.secret{-webkit-text-security:disc;text-security:disc}
+
+/* sincronizar desde el navegador (websync.js) */
+.pcsync-note{font-size:13px;color:var(--muted,#5f6368);margin:6px 0}
+.ws-box .ws-pair{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line,#dadce0);border-radius:12px;padding:10px 12px;margin:6px 0}
+.ws-info{min-width:0;flex:1 1 240px;word-break:break-word}
+.ws-info small{display:block;margin-top:4px;color:var(--muted,#5f6368)}
+.ws-btns{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ws-banner{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:center;max-width:min(640px,calc(100% - 32px));background:var(--panel,#fff);color:var(--text);border:1px solid var(--line,#dadce0);border-radius:14px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.ws-banner span{flex:1;font-size:14px}

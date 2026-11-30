@@ -389,6 +389,10 @@ explorador de Windows ("Conectar a unidad de red" → `http://IP-DE-TU-PI:8090/d
 Como MEGA o Google Drive: eliges carpetas de tu ordenador con Windows 10 u 11 y todo lo que pongas
 o cambies en ellas se sube solo a DrivePanel. Si borras algo en el PC, va a la papelera de DrivePanel.
 
+**Sin instalar nada (Chrome o Edge en el ordenador, con https):** menú → **Sincronizar carpetas** →
+**Elegir carpeta de este ordenador**. Sube mientras DrivePanel esté abierto en el navegador (vale minimizado).
+Si quieres que suba también con el navegador cerrado, usa el programa para Windows:
+
 1. En DrivePanel: menú (tu foto o «Acciones») → **Sincronizar carpetas** → **Descargar para Windows**.
 2. Abre `DrivePanel-Windows-Instalador.exe` y pulsa «Instalar» (no pide permisos de administrador).
    Si Windows avisa, pulsa «Más información» → «Ejecutar de todas formas».

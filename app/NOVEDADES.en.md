@@ -2,6 +2,11 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.22
+
+- **Sync folders without installing anything:** in "Sync folders", with Chrome or Edge on the computer, press "Choose a folder on this computer". Anything new or changed uploads by itself while DrivePanel is open (minimised is fine). No program, so the antivirus has nothing to block.
+- The Windows program stays as an option for anyone who wants uploads with the browser closed. Version 1.0.4 now carries its name, version and publisher inside, so antivirus programs mistake it less often.
+
 ## 1.0.21
 
 - **Windows program 1.0.3:** the installer now closes the previous version by itself even if it is still open, so the "Error opening file for writing" message no longer appears.
