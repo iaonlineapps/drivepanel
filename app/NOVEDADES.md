@@ -5,6 +5,10 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.20
+- **Arreglado Ajustes:** al entrar en Ajustes, el navegador rellenaba solo el buscador de arriba con
+  un usuario guardado (por ejemplo «admin») y te sacaba de Ajustes. Ya no pasa.
+
 ## 1.0.19
 - **DrivePanel para Windows con instalador normal:** ahora se descarga un instalador
   («DrivePanel-Windows-Instalador.exe») que lo pone en el PC, crea los accesos directos y se puede

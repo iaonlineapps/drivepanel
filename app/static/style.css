@@ -570,3 +570,4 @@ table.list{width:100%;border-collapse:collapse}
 .pcsync-dev li{overflow-wrap:anywhere;margin:2px 0}
 .pcsync-local{color:var(--muted)}
 .pcsync-android{font-size:13px}
+input.secret{-webkit-text-security:disc;text-security:disc}

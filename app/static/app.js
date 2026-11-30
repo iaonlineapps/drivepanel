@@ -1381,7 +1381,11 @@ $('#nav').onclick = e => { const a = e.target.closest('[data-view]'); if (a) go(
 $('#gridBtn').onclick = () => setMode('grid'); $('#listBtn').onclick = () => setMode('list');
 function setMode(m) { S.mode = m; try { localStorage.setItem('dp-mode', m); } catch (e) {} if (!['users', 'panel', 'settings'].includes(S.view)) render(); }
 let searchT;
-$('#search').addEventListener('input', e => { clearTimeout(searchT); searchT = setTimeout(() => {
+$('#search').addEventListener('input', e => {
+  // el navegador a veces rellena solo el buscador con un usuario guardado (p. ej. «admin»)
+  // al ver una casilla de contraseña en Ajustes: eso no es una búsqueda, se borra
+  if (document.activeElement !== e.target) { e.target.value = ''; return; }
+  clearTimeout(searchT); searchT = setTimeout(() => {
   S.q = e.target.value.trim(); if (S.q && ['users', 'trash', 'shared', 'panel', 'settings'].includes(S.view)) { S.view = 'drive'; $$('#nav a').forEach(a => a.classList.remove('active')); }
   if (!S.q) return route(); load(); }, 300); });
 const THEMES = ['auto', 'light', 'dark'], TNAME = {auto: 'Tema: automático', light: 'Tema: claro', dark: 'Tema: oscuro'}, TICON = {auto: 'auto', light: 'sun', dark: 'moon'};
@@ -1494,8 +1498,8 @@ function alertsCard(AL) {
       <li>${t('Abre tu bot nuevo, pulsa <b>Iniciar</b> y escríbele cualquier cosa, por ejemplo «hola».')}</li>
       <li>${t('Pulsa <b>Buscar mi chat</b> y luego <b>Probar</b>. Si te llega el mensaje, pulsa <b>Guardar</b>.')}</li></ol></details>
     <div class="tg-form">
-      <label><small>${t('Token del bot')}</small><input id="alToken" type="password" autocomplete="off" spellcheck="false" placeholder="${tg.token_set ? t('Guardado ({hint}). Pega otro para cambiarlo', {hint: esc(tg.token_hint)}) : t('Pega aquí el token de @BotFather')}"></label>
-      <label><small>${t('Chat')}</small><span class="tg-chat"><input id="alChat" inputmode="numeric" autocomplete="off" placeholder="${t('Número de tu chat')}" value="${esc(tg.chat)}"><button class="btn small" id="alFind">${ic('search')} ${t('Buscar mi chat')}</button></span></label>
+      <label><small>${t('Token del bot')}</small><input id="alToken" type="text" class="secret" name="dp-tg-token" autocomplete="off" data-lpignore="true" data-1p-ignore spellcheck="false" placeholder="${tg.token_set ? t('Guardado ({hint}). Pega otro para cambiarlo', {hint: esc(tg.token_hint)}) : t('Pega aquí el token de @BotFather')}"></label>
+      <label><small>${t('Chat')}</small><span class="tg-chat"><input id="alChat" name="dp-tg-chat" inputmode="numeric" autocomplete="off" data-lpignore="true" placeholder="${t('Número de tu chat')}" value="${esc(tg.chat)}"><button class="btn small" id="alFind">${ic('search')} ${t('Buscar mi chat')}</button></span></label>
       <div class="tg-btns"><button class="btn small" id="alTest">${ic('send')} ${t('Probar')}</button><button class="btn small primary" id="alSave">${t('Guardar')}</button>${tg.token_set ? `<button class="btn small" id="alClear">${t('Quitar Telegram')}</button>` : ''}</div>
     </div>
   </section>`;
