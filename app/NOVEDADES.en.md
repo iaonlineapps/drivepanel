@@ -2,6 +2,10 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.20
+- **Settings fixed:** when opening Settings, the browser filled the search box at the top with a
+  saved username (for example «admin») and took you out of Settings. That no longer happens.
+
 ## 1.0.19
 - **DrivePanel for Windows with a normal installer:** you now download an installer
   («DrivePanel-Windows-Instalador.exe») that puts it on the PC, creates the shortcuts and can be
