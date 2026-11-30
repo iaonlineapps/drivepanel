@@ -5,6 +5,12 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.17
+- **Sincronizar carpetas del PC (como MEGA):** nuevo programa **DrivePanel para Windows**. Lo
+  descargas desde el menú (tu foto o el rayo) → «Sincronizar carpetas del PC», eliges carpetas de tu
+  ordenador y todo lo que pongas o cambies en ellas se sube solo a DrivePanel. Si borras algo en el
+  PC, va a la papelera de DrivePanel. Se queda con un icono junto al reloj y arranca con Windows.
+
 ## 1.0.16
 - **Pie de página nuevo:** en la barra lateral, debajo de la versión, sale ahora «Proyecto sin ánimo de lucro, gratis y sin anuncios · App creada con ayuda de inteligencia artificial (IA) · © 2026 IA Online Apps · Uso personal no comercial».
 

@@ -2,6 +2,13 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.17
+- **Sync PC folders (like MEGA):** new **DrivePanel for Windows** program. Download it from the
+  menu (your photo or the lightning bolt) → «Sync PC folders», choose folders on your computer and
+  everything you add or change in them is uploaded to DrivePanel automatically. If you delete
+  something on the PC, it goes to the DrivePanel trash. It stays as an icon next to the clock and
+  starts with Windows.
+
 ## 1.0.16
 - **New footer:** in the sidebar, under the version, you now see «Non-profit project, free and ad-free · App made with the help of artificial intelligence (AI) · © 2026 IA Online Apps · Personal, non-commercial use».
 

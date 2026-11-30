@@ -691,5 +691,12 @@
  "Correo": "Email",
  "Proyecto sin ánimo de lucro, gratis y sin anuncios": "Non-profit project, free and ad-free",
  "App creada con ayuda de inteligencia artificial (IA)": "App made with the help of artificial intelligence (AI)",
- "Uso personal no comercial": "Personal, non-commercial use"
+ "Uso personal no comercial": "Personal, non-commercial use",
+ "<b>Descarga DrivePanel para Windows</b> y ábrelo con doble clic. Se instala solo, sin preguntas. Si Windows avisa, pulsa «Más información» y luego «Ejecutar de todas formas».": "<b>Download DrivePanel for Windows</b> and double-click it. It installs itself, no questions asked. If Windows shows a warning, click «More info» and then «Run anyway».",
+ "Descargar para Windows": "Download for Windows",
+ "Elige carpetas de tu ordenador con Windows: todo lo que pongas o cambies en ellas se sube solo a DrivePanel, como con MEGA o Google Drive. Si borras algo en el PC, va a la papelera de DrivePanel.": "Choose folders on your Windows computer: everything you add or change in them is uploaded to DrivePanel automatically, just like MEGA or Google Drive. If you delete something on the PC, it goes to the DrivePanel trash.",
+ "Elige la carpeta del PC y listo. Se queda con un icono junto al reloj y arranca solo con Windows.": "Choose the PC folder and you're done. It stays as an icon next to the clock and starts with Windows.",
+ "Pulsa <b>«Vincular este PC»</b>: se abre con tu dirección y tu usuario ya puestos. Solo falta la contraseña.": "Click <b>«Link this PC»</b>: it opens with your address and username already filled in. You only need to type your password.",
+ "Sincronizar carpetas del PC": "Sync PC folders",
+ "Vincular este PC": "Link this PC"
 }

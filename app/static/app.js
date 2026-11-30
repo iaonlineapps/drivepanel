@@ -22,6 +22,7 @@ const P = {
   moon:'M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 01-4.4 2.26 5.403 5.403 0 01-3.14-9.8c-.44-.06-.9-.1-1.36-.1z',
   auto:'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18V4c4.41 0 8 3.59 8 8s-3.59 8-8 8z',
   account:'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2a7.2 7.2 0 01-6-3.22c.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08a7.2 7.2 0 01-6 3.22z',
+  computer:'M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z',
   phone:'M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z',
   key:'M12.65 10A5.99 5.99 0 007 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 005.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
   logout:'M10.09 15.59L11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5a2 2 0 00-2 2v4h2V5h14v14H5v-4H3v4a2 2 0 002 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z',
@@ -796,6 +797,23 @@ function copy(text) {
     const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); toast(window.t('Copiado')); } catch (e) {} t.remove();
   });
 }
+// Sincronizar carpetas del PC: se descarga «DrivePanel para Windows» desde este mismo servidor.
+// «Vincular este PC» abre sus ajustes (funcionan en el propio PC, 127.0.0.1:8099) con la
+// dirección y el usuario ya puestos.
+function pcSyncDialog() {
+  const link = `http://127.0.0.1:8099/vincular?server=${encodeURIComponent(location.origin)}&user=${encodeURIComponent(S.me.username)}`;
+  dialog(`<h3>${t('Sincronizar carpetas del PC')}</h3>
+    <p>${t('Elige carpetas de tu ordenador con Windows: todo lo que pongas o cambies en ellas se sube solo a DrivePanel, como con MEGA o Google Drive. Si borras algo en el PC, va a la papelera de DrivePanel.')}</p>
+    <ol class="pcsync-steps">
+      <li>${t('<b>Descarga DrivePanel para Windows</b> y ábrelo con doble clic. Se instala solo, sin preguntas. Si Windows avisa, pulsa «Más información» y luego «Ejecutar de todas formas».')}</li>
+      <li>${t('Pulsa <b>«Vincular este PC»</b>: se abre con tu dirección y tu usuario ya puestos. Solo falta la contraseña.')}</li>
+      <li>${t('Elige la carpeta del PC y listo. Se queda con un icono junto al reloj y arranca solo con Windows.')}</li>
+    </ol>
+    <label>${t('Dirección del servidor')}</label><div class="copy">${esc(location.origin)}</div>
+    <div class="actions pcsync-actions"><button class="btn" data-close>${t('Cerrar')}</button>
+      <a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${t('Vincular este PC')}</a>
+      <a class="btn primary" href="/static/descargas/DrivePanel-Windows.exe" download>${t('Descargar para Windows')}</a></div>`);
+}
 function webdavDialog() {
   const url = location.origin + '/dav/';
   dialog(`<h3>${t('Conectar el móvil o el PC (WebDAV)')}</h3>
@@ -1289,7 +1307,7 @@ $('#quickMenu').onclick = e => {
   if (a === 'upload') $('#fileInput').click(); if (a === 'uploadDir') $('#dirInput').click(); if (a === 'mkdir') mkdirDialog();
   if (a === 'newDocx') OFFICE.create('docx'); if (a === 'newXlsx') OFFICE.create('xlsx'); if (a === 'newText') OFFICE.create('text');
   if (['panel', 'recent', 'shared', 'trash'].includes(a)) go(a);
-  if (a === 'webdav') webdavDialog();
+  if (a === 'webdav') webdavDialog(); if (a === 'pcsync') pcSyncDialog();
   if (a === 'reload') { load(); loadStats(); toast(t('Actualizado'), 1200); }
 };
 $('#userBtn').onclick = () => { $('#quickMenu').classList.add('hidden'); $('#userMenu').classList.toggle('hidden'); if (!$('#userMenu').classList.contains('hidden')) paintMenuAccounts(); };
@@ -1299,7 +1317,7 @@ $('#userMenu').onclick = async e => {
   if (a === 'logout') { await api('/api/logout', {method: 'POST'}); S.me = null; showAuth(); }
   if (a === 'logoutAll') { await api('/api/logout', {json: {all: true}}); S.me = null; showAuth(); }
   if (a === 'addAccount') showAuth(true);
-  if (a === 'webdav') webdavDialog(); if (a === 'password') passwordDialog(); if (a === 'recovery') newRecoveryDialog(); if (a === 'home') homeDialog();
+  if (a === 'webdav') webdavDialog(); if (a === 'pcsync') pcSyncDialog(); if (a === 'password') passwordDialog(); if (a === 'recovery') newRecoveryDialog(); if (a === 'home') homeDialog();
   if (a === 'settings') go('settings');
   if (a === 'news') showNews().catch(() => {});
   if (a === 'avatar') $('#avatarInput').click();
