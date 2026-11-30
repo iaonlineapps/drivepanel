@@ -384,6 +384,23 @@ La cuota también se aplica a lo que llega por WebDAV.
 Otras apps que funcionan igual: PhotoSync (Android e iPhone), Solid Explorer o el
 explorador de Windows ("Conectar a unidad de red" → `http://IP-DE-TU-PI:8090/dav/`).
 
+### Sincronizar carpetas del PC (DrivePanel para Windows)
+
+Como MEGA o Google Drive: eliges carpetas de tu ordenador con Windows 10 u 11 y todo lo que pongas
+o cambies en ellas se sube solo a DrivePanel. Si borras algo en el PC, va a la papelera de DrivePanel.
+
+1. En DrivePanel: menú (tu foto o «Acciones») → **Sincronizar carpetas del PC** → **Descargar para Windows**.
+2. Abre `DrivePanel-Windows.exe` con doble clic: se instala solo, sin permisos de administrador.
+   Si Windows avisa, pulsa «Más información» → «Ejecutar de todas formas».
+3. Pulsa **Vincular este PC** en la web, escribe tu contraseña y elige la carpeta.
+
+Se queda con un icono junto al reloj y arranca con Windows. Va en un solo sentido (del PC a DrivePanel)
+y usa el WebDAV de arriba, así que no hace falta nada más en el servidor. El código está en
+[`windows/`](windows/).
+
+*English:* menu → **Sync PC folders** → download **DrivePanel for Windows**, link your PC and pick a folder:
+everything you add or change there is uploaded automatically.
+
 ## 7. Comandos útiles
 
 ```bash

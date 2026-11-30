@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DrivePanel para Windows</title>
+<link rel="icon" href="/icon.png">
+<style>
+:root{--bg:#f8fafd;--panel:#fff;--text:#1f1f1f;--muted:#5f6368;--line:#e3e6ea;--hover:#eef1f6;--accent:#1a73e8;--accent-soft:#d3e3fd;--danger:#d93025;--ok:#188038;--warn:#b06000;--shadow:0 2px 8px rgba(0,0,0,.12),0 1px 3px rgba(0,0,0,.08);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#131314;--panel:#1b1b1d;--text:#e3e3e3;--muted:#9aa0a6;--line:#2e3034;--hover:#25272b;--accent:#8ab4f8;--accent-soft:#1f3760;--danger:#f28b82;--ok:#81c995;--warn:#fdd663;--shadow:0 2px 10px rgba(0,0,0,.6);color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+header img{width:44px;height:44px;border-radius:11px}
+header h1{font-size:22px;margin:0;flex:1}
+header small{display:block;font-size:13px;color:var(--muted);font-weight:400}
+select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--text)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
+.card h2{font-size:17px;margin:0 0 12px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input[type=text],input[type=password],input[type=url]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 16px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.btn.primary{color:#062e6f}}
+.btn.danger{color:var(--danger)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row input{flex:1;min-width:180px}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.msg{margin-top:10px;font-size:14px}
+.msg.err{color:var(--danger)}.msg.ok{color:var(--ok)}
+.banner{border-radius:12px;padding:12px 14px;margin-bottom:16px;background:var(--accent-soft)}
+.banner.err{background:#fce8e6;color:#a50e0e}
+@media (prefers-color-scheme:dark){.banner.err{background:#5c1f1b;color:#f6aea9}}
+.pair{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+.pair .top{display:flex;gap:10px;align-items:flex-start}
+.pair .names{flex:1;min-width:0}
+.pair .names b,.pair .names span{display:block;overflow-wrap:anywhere}
+.pair .names span{color:var(--muted);font-size:13px}
+.state{font-size:14px;margin-top:8px;display:flex;gap:8px;align-items:center}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--ok)}.dot.busy{background:var(--accent)}.dot.error,.dot.nofolder{background:var(--danger)}.dot.confirm{background:var(--warn)}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);width:0}
+.small{font-size:13px;color:var(--muted)}
+.check{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:var(--text)}
+.check input{width:18px;height:18px}
+.links{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.links .btn{padding:5px 12px;font-size:13px}
+dialog{border:0;border-radius:16px;background:var(--panel);color:var(--text);box-shadow:var(--shadow);width:min(520px,calc(100vw - 32px));padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h3{margin:0 0 10px}
+.tree{border:1px solid var(--line);border-radius:10px;max-height:260px;overflow:auto;margin-top:8px}
+.tree button{display:block;width:100%;text-align:left;padding:8px 12px;background:none;border:0;border-bottom:1px solid var(--line);cursor:pointer}
+.tree button:hover{background:var(--hover)}
+.crumb{font-size:13px;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/icon.png" alt="">
+    <h1>DrivePanel <span data-t>para Windows</span><small><span data-t>Versión</span> __VERSION__</small></h1>
+    <select id="lang" aria-label="Idioma / Language"><option value="es">Español</option><option value="en">English</option></select>
+  </header>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <div class="card" id="accountCard">
+    <h2 data-t>1. Tu cuenta de DrivePanel</h2>
+    <label data-t>Dirección de DrivePanel</label>
+    <input id="server" type="text" placeholder="https://drive.example.com · http://192.168.1.x:8090" autocomplete="off" spellcheck="false">
+    <label data-t>Usuario</label>
+    <input id="user" type="text" autocomplete="username" spellcheck="false">
+    <label data-t>Contraseña</label>
+    <input id="pass" type="password" autocomplete="current-password">
+    <div id="accMsg" class="msg"></div>
+    <div class="actions"><button class="btn primary" id="saveAcc" data-t>Conectar</button></div>
+  </div>
+
+  <div class="card" id="pairsCard">
+    <div class="row" style="justify-content:space-between">
+      <h2 data-t style="margin:0">2. Carpetas sincronizadas</h2>
+      <div class="row">
+        <button class="btn" id="pauseBtn"></button>
+        <button class="btn" id="nowBtn" data-t>Sincronizar ahora</button>
+      </div>
+    </div>
+    <p class="small" data-t>Todo lo que pongas o cambies en estas carpetas del PC se sube solo a DrivePanel. Lo que hagas en la web no cambia nada en tu PC.</p>
+    <div id="pairs"></div>
+    <div class="actions"><button class="btn primary" id="addBtn" data-t>+ Añadir una carpeta del PC</button></div>
+  </div>
+
+  <div class="card">
+    <h2 data-t>3. Opciones</h2>
+    <label class="check"><input type="checkbox" id="auto"> <span data-t>Arrancar con Windows (recomendado)</span></label>
+    <p class="small" data-t>El programa se queda con un icono junto al reloj, abajo a la derecha. Si no lo ves, toca la flechita ^.</p>
+    <div class="actions">
+      <button class="btn" id="openDrive" data-t>Abrir DrivePanel</button>
+      <button class="btn" id="quitBtn" data-t>Cerrar el programa</button>
+      <button class="btn danger" id="uninstBtn" data-t>Desinstalar</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="addDlg">
+  <h3 data-t>Añadir una carpeta del PC</h3>
+  <label data-t>Carpeta de tu PC</label>
+  <div class="row"><input id="addLocal" type="text" readonly><button class="btn" id="pickBtn" data-t>Elegir…</button></div>
+  <label data-t>Dónde se guarda en DrivePanel (dentro de «Mi unidad»)</label>
+  <div class="row"><input id="addRemote" type="text"><button class="btn" id="browseBtn" data-t>Elegir…</button></div>
+  <div id="browse" class="hidden">
+    <div class="crumb" id="crumb"></div>
+    <div class="tree" id="tree"></div>
+    <div class="actions" style="margin-top:8px"><button class="btn" id="upBtn" data-t>⬑ Subir un nivel</button><button class="btn primary" id="useBtn" data-t>Usar esta carpeta</button></div>
+  </div>
+  <label class="check"><input type="checkbox" id="addDel" checked> <span data-t>Si borro algo en el PC, mandarlo también a la papelera de DrivePanel</span></label>
+  <div id="addMsg" class="msg"></div>
+  <div class="actions"><button class="btn" data-close data-t>Cancelar</button><button class="btn primary" id="addOk" data-t>Añadir y sincronizar</button></div>
+</dialog>
+
+<dialog id="uninstDlg">
+  <h3 data-t>¿Desinstalar DrivePanel para Windows?</h3>
+  <p data-t>Se dejará de sincronizar y se quitará del PC. Tus archivos no se tocan: ni los del PC ni los que ya están en DrivePanel.</p>
+  <label class="check"><input type="checkbox" id="uninstAll" checked> <span data-t>Borrar también los ajustes (cuenta y carpetas elegidas)</span></label>
+  <div class="actions"><button class="btn" data-close data-t>Cancelar</button><button class="btn danger" id="uninstOk" data-t>Desinstalar</button></div>
+</dialog>
+
+<script>
+const TOKEN = '__TOKEN__';
+const EN = {
+  'para Windows': 'for Windows', 'Versión': 'Version',
+  '1. Tu cuenta de DrivePanel': '1. Your DrivePanel account', 'Dirección de DrivePanel': 'DrivePanel address',
+  'Usuario': 'Username', 'Contraseña': 'Password', 'Conectar': 'Connect', 'Guardar cambios': 'Save changes',
+  '2. Carpetas sincronizadas': '2. Synced folders', 'Sincronizar ahora': 'Sync now',
+  'Todo lo que pongas o cambies en estas carpetas del PC se sube solo a DrivePanel. Lo que hagas en la web no cambia nada en tu PC.': 'Everything you add or change in these PC folders is uploaded to DrivePanel automatically. What you do on the web does not change anything on your PC.',
+  '+ Añadir una carpeta del PC': '+ Add a PC folder', '3. Opciones': '3. Options',
+  'Arrancar con Windows (recomendado)': 'Start with Windows (recommended)',
+  'El programa se queda con un icono junto al reloj, abajo a la derecha. Si no lo ves, toca la flechita ^.': 'The program stays as an icon next to the clock, bottom right. If you cannot see it, click the little ^ arrow.',
+  'Abrir DrivePanel': 'Open DrivePanel', 'Cerrar el programa': 'Close the program', 'Desinstalar': 'Uninstall',
+  'Añadir una carpeta del PC': 'Add a PC folder', 'Carpeta de tu PC': 'Folder on your PC', 'Elegir…': 'Choose…',
+  'Dónde se guarda en DrivePanel (dentro de «Mi unidad»)': 'Where it is saved in DrivePanel (inside “My drive”)',
+  '⬑ Subir un nivel': '⬑ Up one level', 'Usar esta carpeta': 'Use this folder',
+  'Si borro algo en el PC, mandarlo también a la papelera de DrivePanel': 'If I delete something on the PC, also send it to the DrivePanel trash',
+  'Cancelar': 'Cancel', 'Añadir y sincronizar': 'Add and sync',
+  '¿Desinstalar DrivePanel para Windows?': 'Uninstall DrivePanel for Windows?',
+  'Se dejará de sincronizar y se quitará del PC. Tus archivos no se tocan: ni los del PC ni los que ya están en DrivePanel.': 'Syncing stops and it is removed from this PC. Your files are not touched: neither those on the PC nor those already in DrivePanel.',
+  'Borrar también los ajustes (cuenta y carpetas elegidas)': 'Also delete the settings (account and chosen folders)',
+  'Pausar': 'Pause', 'Reanudar': 'Resume', 'Quitar': 'Remove', 'Abrir en el PC': 'Open on PC', 'Ver en DrivePanel': 'View in DrivePanel',
+  'Al día': 'Up to date', 'Subiendo': 'Uploading', 'Preparando…': 'Preparing…', 'En pausa': 'Paused',
+  'No encuentro esta carpeta en el PC. ¿La has movido o es un disco que no está conectado?': 'This folder cannot be found on the PC. Has it been moved, or is it on a drive that is not connected?',
+  'Ha habido un problema': 'There was a problem', 'archivos': 'files', 'pendientes': 'pending', 'subidos': 'uploaded',
+  'última vez': 'last time', 'Comprobando la cuenta…': 'Checking the account…', 'Conectado. Ya puedes elegir carpetas.': 'Connected. You can now choose folders.',
+  'Usuario o contraseña incorrectos.': 'Wrong username or password.', 'No se puede llegar a DrivePanel en esa dirección. Revisa que esté bien escrita y que el PC tenga internet.': 'DrivePanel cannot be reached at that address. Check that it is typed correctly and that the PC is online.',
+  'Esa dirección no parece de DrivePanel.': 'That address does not look like DrivePanel.', 'Rellena la dirección, el usuario y la contraseña.': 'Fill in the address, username and password.',
+  'Primero conecta tu cuenta (paso 1).': 'Connect your account first (step 1).', 'Todavía no has elegido ninguna carpeta.': 'You have not chosen any folder yet.',
+  'Elige la carpeta del PC.': 'Choose the PC folder.', 'Pon dónde se guarda en DrivePanel.': 'Enter where it is saved in DrivePanel.',
+  'Esa carpeta ya está sincronizada (o está dentro de otra que lo está).': 'That folder is already synced (or is inside one that is).',
+  'Se ha abierto una ventana para elegir la carpeta. Si no la ves, mira en la barra de tareas.': 'A window opened to choose the folder. If you cannot see it, check the taskbar.',
+  'Mi unidad': 'My drive', '(sin carpetas)': '(no folders)',
+  'Usuario o contraseña incorrectos. Escríbelos otra vez en el paso 1 para seguir sincronizando.': 'Wrong username or password. Enter them again in step 1 to keep syncing.',
+  'Tu espacio en DrivePanel está lleno. Libera espacio o pide más al administrador.': 'Your DrivePanel space is full. Free up some space or ask the administrator for more.',
+  'Sin conexión con DrivePanel. Se reintentará solo.': 'No connection to DrivePanel. It will retry by itself.',
+  'Has borrado muchos archivos de una vez': 'You deleted many files at once',
+  '¿Los mando también a la papelera de DrivePanel?': 'Shall I also send them to the DrivePanel trash?',
+  'Sí, a la papelera': 'Yes, to the trash', 'No, dejarlos en DrivePanel': 'No, keep them in DrivePanel',
+  'Mandar a la papelera lo que borro': 'Send what I delete to the trash',
+  '¿Dejar de sincronizar esta carpeta? No se borra nada, ni en el PC ni en DrivePanel.': 'Stop syncing this folder? Nothing is deleted, neither on the PC nor in DrivePanel.',
+  'DrivePanel para Windows se ha cerrado. Puedes cerrar esta pestaña.': 'DrivePanel for Windows has been closed. You can close this tab.',
+  'Desinstalado. Puedes cerrar esta pestaña.': 'Uninstalled. You can close this tab.',
+  'No se pudo abrir la ventana para elegir carpeta.': 'The folder picker could not be opened.',
+  'Archivo con problema': 'File with a problem', 'Todo en pausa': 'Everything paused',
+  'Esperando a que se termine de copiar': 'Waiting for copying to finish'
+};
+let LANG = 'es', S = null;
+const $ = s => document.querySelector(s);
+const t = s => LANG === 'en' ? (EN[s] || s) : s;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function paintTexts() {
+  document.documentElement.lang = LANG; $('#lang').value = LANG;
+  document.querySelectorAll('[data-t]').forEach(el => { if (!el.dataset.es) el.dataset.es = el.textContent.trim(); el.textContent = t(el.dataset.es); });
+  document.title = 'DrivePanel ' + t('para Windows');
+}
+async function api(path, body = {}) {
+  const r = await fetch('/api/' + path, {method: 'POST', headers: {'X-Token': TOKEN, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'error'), {code: j.error});
+  return j;
+}
+function size(n) { const u = ['B','KB','MB','GB','TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + ' ' + u[i]; }
+function ago(d) {
+  if (!d || d.startsWith('0001')) return '';
+  const s = (Date.now() - new Date(d)) / 1000;
+  return new Date(d).toLocaleTimeString(LANG === 'en' ? 'en-GB' : 'es-ES', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+}
+let firstPaint = true;
+function paint() {
+  if (LANG !== S.lang) { LANG = S.lang; paintTexts(); }
+  if (firstPaint) {
+    firstPaint = false;
+    $('#server').value = S.server; $('#user').value = S.user;
+    if (S.hasPass) $('#pass').placeholder = '••••••••';
+    const q = new URLSearchParams(location.search);
+    if (q.get('server') && !S.server) $('#server').value = q.get('server');
+    if (q.get('user') && !S.user) $('#user').value = q.get('user');
+    if (location.pathname === '/vincular' && !S.hasPass) setTimeout(() => $('#pass').focus(), 100);
+  }
+  $('#saveAcc').textContent = S.hasPass ? t('Guardar cambios') : t('Conectar');
+  $('#auto').checked = S.autostart;
+  $('#pauseBtn').textContent = S.paused ? '▶ ' + t('Reanudar') : '⏸ ' + t('Pausar');
+  const b = $('#banner'); let msg = '', err = false;
+  if (S.authError) { msg = t('Usuario o contraseña incorrectos. Escríbelos otra vez en el paso 1 para seguir sincronizando.'); err = true; }
+  else if (S.quota) { msg = t('Tu espacio en DrivePanel está lleno. Libera espacio o pide más al administrador.'); err = true; }
+  else if (S.offline) { msg = t('Sin conexión con DrivePanel. Se reintentará solo.'); err = true; }
+  else if (S.paused && S.pairs.length) msg = t('Todo en pausa');
+  b.textContent = msg; b.className = 'banner' + (err ? ' err' : '') + (msg ? '' : ' hidden');
+
+  const box = $('#pairs');
+  if (!S.hasPass) { box.innerHTML = `<p class="small">${t('Primero conecta tu cuenta (paso 1).')}</p>`; $('#addBtn').disabled = true; return; }
+  $('#addBtn').disabled = false;
+  if (!S.pairs.length) { box.innerHTML = `<p class="small">${t('Todavía no has elegido ninguna carpeta.')}</p>`; return; }
+  const open = document.activeElement?.closest?.('.pair')?.dataset.id;
+  box.innerHTML = S.pairs.map(p => {
+    const s = p.status; let line = '', bar = '';
+    const st = S.paused ? 'paused' : s.state;
+    if (st === 'ok') line = `${t('Al día')} · ${s.files} ${t('archivos')}${s.lastSync ? ' · ' + t('última vez') + ' ' + ago(s.lastSync) : ''}`;
+    else if (st === 'busy' && s.current) { line = `${t('Subiendo')} ${esc(s.current)} · ${s.pending} ${t('pendientes')}`; bar = `<div class="bar"><i style="width:${s.curSize ? Math.round(100 * s.curDone / s.curSize) : 100}%"></i></div><div class="small">${size(s.curDone)} / ${size(s.curSize)}</div>`; }
+    else if (st === 'busy') line = s.pending ? `${t('Esperando a que se termine de copiar')} · ${s.pending} ${t('pendientes')}` : t('Preparando…');
+    else if (st === 'waiting') line = t('Preparando…');
+    else if (st === 'paused') line = t('En pausa');
+    else if (st === 'offline') line = t('Sin conexión con DrivePanel. Se reintentará solo.');
+    else if (st === 'nofolder') line = t('No encuentro esta carpeta en el PC. ¿La has movido o es un disco que no está conectado?');
+    else if (st === 'confirm') line = `<b>${t('Has borrado muchos archivos de una vez')} (${s.confirm}).</b> ${t('¿Los mando también a la papelera de DrivePanel?')}`;
+    else line = t('Ha habido un problema') + (s.errorFile ? ` · ${t('Archivo con problema')}: ${esc(s.errorFile)}` : '');
+    if (s.uploaded && st !== 'confirm') line += ` · ${s.uploaded} ${t('subidos')}`;
+    const conf = st === 'confirm' ? `<div class="links"><button class="btn primary" data-a="yes">${t('Sí, a la papelera')}</button><button class="btn" data-a="no">${t('No, dejarlos en DrivePanel')}</button></div>` : '';
+    return `<div class="pair" data-id="${p.id}">
+      <div class="top"><div class="names"><b>💻 ${esc(p.local)}</b><span>→ ${t('Mi unidad')} / ${esc(p.remote)}</span></div></div>
+      <div class="state"><span class="dot ${st}"></span><span>${line}</span></div>${bar}${conf}
+      <label class="check"><input type="checkbox" data-a="del" ${p.deletes ? 'checked' : ''}> ${t('Mandar a la papelera lo que borro')}</label>
+      <div class="links"><button class="btn" data-a="folder">${t('Abrir en el PC')}</button><button class="btn" data-a="remote">${t('Ver en DrivePanel')}</button><button class="btn danger" data-a="remove">${t('Quitar')}</button></div>
+    </div>`;
+  }).join('');
+}
+async function refresh() { try { S = await api('state'); paint(); } catch (e) {} }
+$('#pairs').onclick = async e => {
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const id = el.closest('.pair').dataset.id, a = el.dataset.a;
+  if (a === 'del') { S = await api('pair/deletes', {id, on: el.checked}); return paint(); }
+  if (a === 'remove') { if (!confirm(t('¿Dejar de sincronizar esta carpeta? No se borra nada, ni en el PC ni en DrivePanel.'))) return; S = await api('pair/remove', {id}); return paint(); }
+  if (a === 'yes' || a === 'no') { S = await api('confirm', {id, answer: a}); return paint(); }
+  if (a === 'folder' || a === 'remote') api('open', {what: a, id});
+};
+$('#lang').onchange = async () => { S = await api('lang', {lang: $('#lang').value}); paint(); };
+$('#saveAcc').onclick = async () => {
+  const m = $('#accMsg'); m.className = 'msg'; m.textContent = t('Comprobando la cuenta…'); $('#saveAcc').disabled = true;
+  try {
+    S = await api('account', {server: $('#server').value, user: $('#user').value, pass: $('#pass').value});
+    $('#pass').value = ''; $('#pass').placeholder = '••••••••'; $('#server').value = S.server;
+    m.className = 'msg ok'; m.textContent = t('Conectado. Ya puedes elegir carpetas.'); paint();
+    if (!S.pairs.length) openAdd();
+  } catch (e) {
+    m.className = 'msg err';
+    m.textContent = t({auth: 'Usuario o contraseña incorrectos.', net: 'No se puede llegar a DrivePanel en esa dirección. Revisa que esté bien escrita y que el PC tenga internet.', missing: 'Rellena la dirección, el usuario y la contraseña.'}[e.code] || 'Esa dirección no parece de DrivePanel.');
+  }
+  $('#saveAcc').disabled = false;
+};
+$('#pass').onkeydown = e => { if (e.key === 'Enter') $('#saveAcc').click(); };
+$('#pauseBtn').onclick = async () => { S = await api('pause', {on: !S.paused}); paint(); };
+$('#nowBtn').onclick = async () => { S = await api('now'); paint(); };
+$('#auto').onchange = async () => { S = await api('autostart', {on: $('#auto').checked}); paint(); };
+$('#openDrive').onclick = () => api('open', {what: 'drive'});
+$('#quitBtn').onclick = async () => { await api('quit'); document.body.innerHTML = `<div class="wrap"><div class="card">${t('DrivePanel para Windows se ha cerrado. Puedes cerrar esta pestaña.')}</div></div>`; };
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+// añadir carpeta
+let remoteTouched = false, browsePath = '';
+function openAdd() { $('#addLocal').value = ''; $('#addRemote').value = ''; $('#addMsg').textContent = ''; $('#browse').classList.add('hidden'); remoteTouched = false; $('#addDlg').showModal(); }
+$('#addBtn').onclick = openAdd;
+$('#addRemote').oninput = () => remoteTouched = true;
+$('#pickBtn').onclick = async () => {
+  const m = $('#addMsg'); m.className = 'msg'; m.textContent = t('Se ha abierto una ventana para elegir la carpeta. Si no la ves, mira en la barra de tareas.');
+  try {
+    const r = await api('pick', {lang: LANG}); m.textContent = '';
+    if (r.path) { $('#addLocal').value = r.path; if (!remoteTouched) $('#addRemote').value = 'PC/' + r.name; }
+  } catch (e) { m.className = 'msg err'; m.textContent = t('No se pudo abrir la ventana para elegir carpeta.'); }
+};
+async function browse(p) {
+  browsePath = p; $('#browse').classList.remove('hidden');
+  $('#crumb').textContent = t('Mi unidad') + (p ? ' / ' + p.split('/').join(' / ') : '');
+  $('#tree').innerHTML = '…';
+  try {
+    const r = await api('remote-dirs', {path: p});
+    $('#tree').innerHTML = r.dirs.length ? r.dirs.map(d => `<button data-d="${esc(d)}">📁 ${esc(d.split('/').pop())}</button>`).join('') : `<div class="small" style="padding:10px">${t('(sin carpetas)')}</div>`;
+  } catch (e) { $('#tree').innerHTML = ''; }
+}
+$('#browseBtn').onclick = () => browse('');
+$('#tree').onclick = e => { const b = e.target.closest('[data-d]'); if (b) browse(b.dataset.d); };
+$('#upBtn').onclick = () => browse(browsePath.split('/').slice(0, -1).join('/'));
+$('#useBtn').onclick = () => {
+  const name = $('#addLocal').value.split(/[\\/]/).filter(Boolean).pop() || '';
+  $('#addRemote').value = (browsePath ? browsePath + '/' : '') + name; remoteTouched = true; $('#browse').classList.add('hidden');
+};
+$('#addOk').onclick = async () => {
+  const m = $('#addMsg'); m.className = 'msg err';
+  if (!$('#addLocal').value) return m.textContent = t('Elige la carpeta del PC.');
+  if (!$('#addRemote').value.trim()) return m.textContent = t('Pon dónde se guarda en DrivePanel.');
+  try { S = await api('pair/add', {local: $('#addLocal').value, remote: $('#addRemote').value, deletes: $('#addDel').checked}); $('#addDlg').close(); paint(); }
+  catch (e) { m.textContent = t({dup: 'Esa carpeta ya está sincronizada (o está dentro de otra que lo está).', nolocal: 'Elige la carpeta del PC.', noremote: 'Pon dónde se guarda en DrivePanel.'}[e.code] || 'Ha habido un problema'); }
+};
+$('#uninstBtn').onclick = () => $('#uninstDlg').showModal();
+$('#uninstOk').onclick = async () => { await api('uninstall', {all: $('#uninstAll').checked}); document.body.innerHTML = `<div class="wrap"><div class="card">${t('Desinstalado. Puedes cerrar esta pestaña.')}</div></div>`; };
+
+refresh().then(() => { paintTexts(); paint(); });
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>
