@@ -5,6 +5,19 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.18
+- **Sincronizar carpetas (como MEGA):** en el menú (tu foto o «Acciones») → «Sincronizar carpetas».
+  Eliges carpetas de tu PC, tablet o móvil y todo lo que pongas o cambies en ellas se sube solo a
+  DrivePanel. Si borras algo, va a la papelera de DrivePanel.
+- **En el PC:** nuevo programa **DrivePanel para Windows**, que se descarga desde esa misma ventana.
+  Se queda con un icono junto al reloj y arranca con Windows.
+- **En la tablet o el móvil:** con la app de Android 1.6.10 o más nueva.
+- **Tus dispositivos:** en esa ventana ves cada PC, tablet o móvil con su nombre y las carpetas que
+  sincroniza. Cada uno guarda en su propia carpeta (por ejemplo «PC / Salón / Documentos»).
+- **Botón «Actualizar la página»:** arriba, junto al botón del tema (↻), y el primero en «Acciones».
+  Si la web o la app se quedan con una versión vieja, recarga con lo último del servidor.
+- **Ajustes:** al cambiar un ajuste de administración la página ya no salta arriba del todo.
+
 ## 1.0.17
 - **Sincronizar carpetas del PC (como MEGA):** nuevo programa **DrivePanel para Windows**. Lo
   descargas desde el menú (tu foto o el rayo) → «Sincronizar carpetas del PC», eliges carpetas de tu

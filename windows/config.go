@@ -28,6 +28,7 @@ type Config struct {
 	Lang    string `json:"lang"`
 	Paused  bool   `json:"paused"`
 	Pairs   []Pair `json:"pairs"`
+	Device  string `json:"device"` // identificador de este PC para la lista de dispositivos
 }
 
 var (
@@ -54,6 +55,10 @@ func loadConfig() {
 	}
 	if cfg.Lang == "" {
 		cfg.Lang = systemLang()
+	}
+	if cfg.Device == "" {
+		cfg.Device = newID() + newID()
+		saveConfigLocked()
 	}
 }
 

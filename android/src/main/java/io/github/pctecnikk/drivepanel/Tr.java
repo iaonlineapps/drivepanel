@@ -57,6 +57,37 @@ final class Tr {
     private static void e(String es, String en) { EN.put(es, en); }
 
     static {
+        e("Sincronizar carpetas", "Sync folders");
+        e("Elige carpetas de este dispositivo: todo lo que pongas o cambies en ellas se sube solo a DrivePanel. Si borras algo, va a la papelera de DrivePanel. Lo que hagas en la web no cambia nada aquí.", "Choose folders on this device: everything you add or change in them is uploaded to DrivePanel automatically. If you delete something, it goes to the DrivePanel trash. What you do on the web does not change anything here.");
+        e("+ Añadir una carpeta", "+ Add a folder");
+        e("Sincronizar ahora", "Sync now");
+        e("Sincronizando…", "Syncing…");
+        e("Con la app cerrada, Android deja repasar las carpetas cada 15 minutos. Con «Sincronizar ahora» se sube al momento.", "With the app closed, Android lets it check the folders every 15 minutes. «Sync now» uploads straight away.");
+        e("Tablet", "Tablet");
+        e("Móvil", "Phone");
+        e("Todavía no has elegido ninguna carpeta.", "You have not chosen any folder yet.");
+        e("Al día", "Up to date");
+        e("Subiendo ", "Uploading ");
+        e(" pendientes", " pending");
+        e("Has borrado muchos archivos de una vez (", "You deleted many files at once (");
+        e("). ¿Los mando también a la papelera de DrivePanel?", "). Shall I also send them to the DrivePanel trash?");
+        e("Esperando a la primera sincronización…", "Waiting for the first sync…");
+        e("Sí, a la papelera", "Yes, to the trash");
+        e("No, dejarlos", "No, keep them");
+        e("Mandar a la papelera lo que borro", "Send what I delete to the trash");
+        e("Cambiar destino", "Change destination");
+        e("¿Dejar de sincronizar esta carpeta? No se borra nada, ni aquí ni en DrivePanel.", "Stop syncing this folder? Nothing is deleted, neither here nor in DrivePanel.");
+        e("Dónde se guarda en DrivePanel (dentro de «Mi unidad»)", "Where it is saved in DrivePanel (inside «My Drive»)");
+        e("Abre DrivePanel y entra con tu usuario", "Open DrivePanel and sign in with your username");
+        e("Sin conexión con DrivePanel; se reintentará", "No connection to DrivePanel; it will retry");
+        e("Sin permiso para leer esta carpeta: quítala y vuelve a añadirla", "No permission to read this folder: remove it and add it again");
+        e("Mirando la carpeta…", "Checking the folder…");
+        e("No se puede leer esta carpeta. ¿La has borrado o es una tarjeta que no está puesta?", "This folder cannot be read. Has it been deleted, or is it on a card that is not inserted?");
+        e("Tu espacio en DrivePanel está lleno", "Your DrivePanel space is full");
+        e(" archivos no se han podido subir; se reintentará", " files could not be uploaded; it will retry");
+        e("Esperando a que se termine de copiar", "Waiting for copying to finish");
+        e("No hay ninguna app para elegir carpetas", "There is no app to choose folders");
+        e("Esa carpeta ya se está sincronizando", "That folder is already being synced");
         e("Enlace no válido", "Invalid link");
         e(" errores", " errors");
         e(" ya estaban", " already there");

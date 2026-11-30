@@ -92,6 +92,19 @@ func systemLang() string {
 	return "es"
 }
 
+// deviceKind: «laptop» si tiene batería, si no «desktop» (PC de sobremesa).
+func deviceKind() string {
+	var st struct {
+		ACLineStatus, BatteryFlag, BatteryLifePercent, SystemStatusFlag uint8
+		BatteryLifeTime, BatteryFullLifeTime                            uint32
+	}
+	p := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetSystemPowerStatus")
+	if r, _, _ := p.Call(uintptr(unsafe.Pointer(&st))); r != 0 && st.BatteryFlag != 128 && st.BatteryFlag != 255 {
+		return "laptop"
+	}
+	return "desktop"
+}
+
 // ---- ventanas y programas ----
 
 func hidden(cmd *exec.Cmd) *exec.Cmd {
@@ -373,7 +386,7 @@ func waitLock() bool {
 // ---- icono junto al reloj ----
 
 var (
-	trayReady                                 bool
+	trayReady                                   bool
 	mStatus, mOpen, mDrive, mNow, mPause, mQuit *systray.MenuItem
 )
 

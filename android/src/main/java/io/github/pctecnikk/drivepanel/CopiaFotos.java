@@ -559,9 +559,13 @@ public class CopiaFotos extends JobService {
 
     /** 200 = subido, -1 = ya estaba, -2 = cortado, otro = codigo de error del servidor. */
     static int upload(Opener opener, String base, String cookie, String ua, String folder, Media m, Stop stop) throws Exception {
-        String rel = rel(m);
+        return upload(opener, base, cookie, ua, folder, rel(m), m, stop, "skip");
+    }
+
+    /** Igual, con la ruta dentro de la carpeta y qué hacer si ya existe (skip / overwrite). */
+    static int upload(Opener opener, String base, String cookie, String ua, String folder, String rel, Media m, Stop stop, String conflict) throws Exception {
         // Mismo identificador para el mismo archivo: si se corta, sigue por el trozo donde se quedo
-        final String key = rel + "|" + m.size;
+        final String key = folder + "/" + rel + "|" + m.size + "|" + m.modified;
         String uid = stableUid(key);
         Long saved = RESUME.get(key);
         long offset = saved == null ? 0 : saved;
@@ -569,7 +573,7 @@ public class CopiaFotos extends JobService {
             if (stop.stop()) return -2;
             int len = (int) Math.min(CHUNK, m.size - offset);
             String q = "path=" + enc(folder) + "&name=" + enc(rel) + "&uid=" + uid + "&offset=" + offset
-                    + "&total=" + m.size + "&conflict=skip";
+                    + "&total=" + m.size + "&conflict=" + conflict;
             HttpURLConnection h = (HttpURLConnection) new URL(base + "/api/upload?" + q).openConnection();
             h.setRequestMethod("PUT");
             h.setDoOutput(true);
@@ -838,7 +842,7 @@ public class CopiaFotos extends JobService {
 
     // ------------------------------------------------------------------ Utilidades
 
-    private static String version(Context c) {
+    static String version(Context c) {
         try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
     }
 
@@ -846,7 +850,7 @@ public class CopiaFotos extends JobService {
         return s.replaceAll("[\\\\/:*?\"<>|\\u0000-\\u001f]", "_").trim();
     }
 
-    private static String enc(String s) throws Exception {
+    static String enc(String s) throws Exception {
         return URLEncoder.encode(s, "UTF-8").replace("+", "%20");
     }
 
@@ -869,7 +873,7 @@ public class CopiaFotos extends JobService {
         }
     }
 
-    private static String read(InputStream in) throws java.io.IOException {
+    static String read(InputStream in) throws java.io.IOException {
         if (in == null) return "";
         java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
         byte[] b = new byte[4096];

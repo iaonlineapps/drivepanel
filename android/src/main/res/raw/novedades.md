@@ -2,6 +2,10 @@
 
 <!-- La versión más nueva va arriba. Numeración de poco en poco: 1.6.1, 1.6.2, 1.6.3... (la etiqueta en GitHub es android-v1.6.1). -->
 
+## Versión 1.6.10
+- **Sincronizar carpetas (como MEGA):** elige carpetas de la tablet o del móvil y todo lo que pongas o cambies en ellas se sube solo a DrivePanel. Si borras algo, va a la papelera de DrivePanel. Está en el menú de la web → «Sincronizar carpetas», o con el botón Atrás → «Sincronizar carpetas».
+- Cada dispositivo guarda en su propia carpeta (por ejemplo «Tablet / Galaxy Tab / Documentos») y en la web ves qué carpetas se sincronizan desde cada PC, tablet o móvil.
+
 ## Versión 1.6.9
 - Elige qué carpetas del móvil se suben: en Copia de fotos → «Carpetas del móvil» sale la lista de carpetas (Camera, WhatsApp Images, Screenshots…) con cuántas fotos tiene cada una. Quita la marca a las que no quieras subir. Por ejemplo, si quitas Camera, las fotos se suben cuando las mueves a otra carpeta.
 

@@ -3,6 +3,7 @@ package main
 // Cliente WebDAV mínimo para hablar con /dav/ de DrivePanel.
 
 import (
+	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -264,4 +265,23 @@ func (d *Dav) Delete(rel string, dir bool) error {
 		return nil
 	}
 	return HTTPError{resp.StatusCode}
+}
+
+// Report avisa a DrivePanel de qué carpetas sincroniza este PC (sale en la web).
+func (d *Dav) Report(body []byte) error {
+	req, err := http.NewRequest("POST", d.server+"/api/sync/report", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.SetBasicAuth(d.user, d.pass)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "DrivePanel-Windows/"+Version)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	resp, err := d.hc.Do(req.WithContext(ctx))
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	return nil
 }

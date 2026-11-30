@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
     private static final int REQ_FOLDER = 3;
     static final int REQ_MEDIA = 4;
     private static final int REQ_NOTIF = 5;
+    private static final int REQ_SYNC = 6;
     private static final int BLUE = 0xFF1A73E8;
 
     private SharedPreferences prefs;
@@ -102,6 +103,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         Tr.init(this);
         CopiaFotos.ensureScheduled(this);
+        SincroCarpetas.ensureScheduled(this);
         AvisoDisco.ensureScheduled(this);
         root = new FrameLayout(this);
         root.setBackgroundColor(0xFFF8FAFD);
@@ -250,11 +252,13 @@ public class MainActivity extends Activity {
     private void showSetup(String current, String message) {
         if (web != null) {
             if (copia != null) { copia.stop(); copia = null; }
+            if (sincro != null) { sincro.stop(); sincro = null; }
         root.removeAllViews();
             web.destroy();
             web = null;
         }
         if (copia != null) { copia.stop(); copia = null; }
+        if (sincro != null) { sincro.stop(); sincro = null; }
         root.removeAllViews();
 
         ScrollView scroll = new ScrollView(this);
@@ -514,6 +518,7 @@ public class MainActivity extends Activity {
 
     private void showWeb(final String base, Bundle state) {
         if (copia != null) { copia.stop(); copia = null; }
+        if (sincro != null) { sincro.stop(); sincro = null; }
         root.removeAllViews();
         errorShown = false;
         web = new WebView(this);
@@ -814,6 +819,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int req, int result, Intent data) {
+        if (req == REQ_SYNC) {
+            if (result == RESULT_OK && data != null && data.getData() != null) onSyncFolderPicked(data.getData());
+            return;
+        }
         if (req == REQ_FOLDER) {
             onFolderPicked(result == RESULT_OK && data != null ? data.getData() : null);
             return;
@@ -858,6 +867,12 @@ public class MainActivity extends Activity {
     public static final class Bridge {
         private final MainActivity a;
         Bridge(MainActivity a) { this.a = a; }
+
+        /** «Sincronizar carpetas» de la web: abre la pantalla de la app. */
+        @android.webkit.JavascriptInterface
+        public void openSync() {
+            a.runOnUiThread(new Runnable() { @Override public void run() { a.showSincro(); } });
+        }
 
         @android.webkit.JavascriptInterface
         public void nextIsFolder(boolean folder) { a.nextIsFolder = folder; }
@@ -1002,6 +1017,48 @@ public class MainActivity extends Activity {
         root.addView(copia.view(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
+    private PantallaSincro sincro;
+
+    /** Pantalla "Sincronizar carpetas" de la tablet o del móvil. */
+    void showSincro() {
+        if (sincro != null) { sincro.refresh(); return; }
+        sincro = new PantallaSincro(this);
+        root.addView(sincro.view(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        SincroCarpetas.runNow(this);
+    }
+
+    void closeSincro() {
+        if (sincro == null) return;
+        sincro.stop();
+        root.removeView(sincro.view());
+        sincro = null;
+    }
+
+    void pickSyncFolder() {
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(i, REQ_SYNC);
+        } catch (Exception e) {
+            toast(Tr.t("No hay ninguna app para elegir carpetas"));
+        }
+    }
+
+    private void onSyncFolderPicked(Uri tree) {
+        String name = "Carpeta";
+        try {
+            android.database.Cursor c = getContentResolver().query(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,
+                    android.provider.DocumentsContract.getTreeDocumentId(tree)), new String[]{android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null);
+            if (c != null) { if (c.moveToFirst() && c.getString(0) != null) name = c.getString(0); c.close(); }
+        } catch (Exception ignored) { }
+        if (SincroCarpetas.add(this, tree, name) == null) toast(Tr.t("Esa carpeta ya se está sincronizando"));
+        else {
+            SincroCarpetas.reportSoon = true;
+            SincroCarpetas.runNow(this);
+        }
+        if (sincro != null) sincro.refresh();
+    }
+
     void closeCopia() {
         if (copia == null) return;
         copia.stop();
@@ -1089,6 +1146,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (sincro != null) {
+            closeSincro();
+            return;
+        }
         if (copia != null) {
             closeCopia();
             return;
@@ -1111,12 +1172,13 @@ public class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this)
                 .setTitle("DrivePanel")
-                .setItems(new CharSequence[]{Tr.t("Salir"), Tr.t("Cambiar servidor"), Tr.t("Recargar"), Tr.t("Novedades (versión ") + Novedades.version(this) + ")", Tr.t("Pantalla al abrir: ") + ("drive".equals(startView()) ? Tr.t("Mi unidad") : Tr.t("Panel de actividad")), Tr.t("Copia automática de fotos: ") + (prefs.getBoolean(CopiaFotos.K_ON, false) ? Tr.t("activada") : Tr.t("desactivada"))}, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int which) {
+                .setItems(new CharSequence[]{Tr.t("Salir"), Tr.t("Cambiar servidor"), Tr.t("Recargar"), Tr.t("Novedades (versión ") + Novedades.version(this) + ")", Tr.t("Pantalla al abrir: ") + ("drive".equals(startView()) ? Tr.t("Mi unidad") : Tr.t("Panel de actividad")), Tr.t("Copia automática de fotos: ") + (prefs.getBoolean(CopiaFotos.K_ON, false) ? Tr.t("activada") : Tr.t("desactivada")), Tr.t("Sincronizar carpetas")}, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int which) {
                     if (which == 0) finish();
                     else if (which == 1) showSetup(prefs.getString(KEY_URL, null), null);
                     else if (which == 3) Novedades.show(MainActivity.this, prefs, null);
                     else if (which == 4) chooseStartView();
                     else if (which == 5) showCopia();
+                    else if (which == 6) showSincro();
                     else if (web != null) web.reload();
                 } })
                 .setNegativeButton(Tr.t("Cancelar"), null)

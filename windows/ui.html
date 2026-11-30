@@ -287,7 +287,7 @@ $('#pickBtn').onclick = async () => {
   const m = $('#addMsg'); m.className = 'msg'; m.textContent = t('Se ha abierto una ventana para elegir la carpeta. Si no la ves, mira en la barra de tareas.');
   try {
     const r = await api('pick', {lang: LANG}); m.textContent = '';
-    if (r.path) { $('#addLocal').value = r.path; if (!remoteTouched) $('#addRemote').value = 'PC/' + r.name; }
+    if (r.path) { $('#addLocal').value = r.path; if (!remoteTouched) $('#addRemote').value = 'PC/' + r.computer + '/' + r.name; }
   } catch (e) { m.className = 'msg err'; m.textContent = t('No se pudo abrir la ventana para elegir carpeta.'); }
 };
 async function browse(p) {
