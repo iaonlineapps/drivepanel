@@ -5,6 +5,11 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.22
+
+- **Sincronizar carpetas sin instalar nada:** en «Sincronizar carpetas», con Chrome o Edge en el ordenador, pulsa «Elegir carpeta de este ordenador». Todo lo nuevo o cambiado se sube solo mientras DrivePanel esté abierto (vale minimizado). Sin programas, así que el antivirus no tiene nada que bloquear.
+- El programa para Windows sigue como opción para quien quiera que suba con el navegador cerrado. Versión 1.0.4: ahora lleva dentro su nombre, versión y empresa, para que los antivirus lo confundan menos.
+
 ## 1.0.21
 
 - **Programa para Windows 1.0.3:** el instalador ya cierra solo la versión anterior aunque siga abierta, y no sale el error «Error abriendo archivo para escritura».

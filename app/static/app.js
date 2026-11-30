@@ -820,7 +820,10 @@ async function pcSyncDialog() {
     <p>${t('Elige carpetas de tu PC, tablet o móvil: todo lo que pongas o cambies en ellas se sube solo a DrivePanel, como con MEGA o Google Drive. Si borras algo, va a la papelera de DrivePanel.')}</p>
     <h4 class="pcsync-h">${t('Tus dispositivos')}</h4>
     <div id="pcsyncDevs" class="pcsync-devs">…</div>
-    <h4 class="pcsync-h">${t('Añadir un PC con Windows')}</h4>
+    <h4 class="pcsync-h">${t('Este ordenador, sin instalar nada')}</h4>
+    <div id="wsBox" class="ws-box"></div>
+    <h4 class="pcsync-h">${t('Programa para Windows (opcional)')}</h4>
+    <p class="pcsync-note">${t('Solo si quieres que suba aunque el navegador esté cerrado. Algunos antivirus lo avisan porque es un programa nuevo sin firma de pago: es un falso aviso.')}</p>
     <ol class="pcsync-steps">
       <li>${t('<b>Descarga el instalador de DrivePanel para Windows</b>, ábrelo con doble clic y pulsa «Instalar». Si Windows avisa, pulsa «Más información» y luego «Ejecutar de todas formas».')}</li>
       <li>${t('Pulsa <b>«Vincular este PC»</b>: se abre con tu dirección y tu usuario ya puestos. Solo falta la contraseña.')}</li>
@@ -832,6 +835,7 @@ async function pcSyncDialog() {
     <div class="actions pcsync-actions"><button class="btn" data-close>${t('Cerrar')}</button>
       <a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${t('Vincular este PC')}</a>
       <a class="btn primary" href="/static/descargas/DrivePanel-Windows-Instalador.exe" download>${t('Descargar para Windows')}</a></div>`);
+  if (typeof wsPaint === 'function') { wsPaint(); $('#wsBox').onclick = wsClick; }
   const appBtn = $('#pcsyncApp'); if (appBtn) appBtn.onclick = () => { closeDialog(); window.DPAndroid.openSync(); };
   const box = $('#pcsyncDevs');
   const paint = async () => {
