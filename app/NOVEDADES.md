@@ -5,6 +5,10 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.21
+
+- **Programa para Windows 1.0.3:** el instalador ya cierra solo la versión anterior aunque siga abierta, y no sale el error «Error abriendo archivo para escritura».
+
 ## 1.0.20
 - **Arreglado Ajustes:** al entrar en Ajustes, el navegador rellenaba solo el buscador de arriba con
   un usuario guardado (por ejemplo «admin») y te sacaba de Ajustes. Ya no pasa.
