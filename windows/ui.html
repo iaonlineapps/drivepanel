@@ -47,6 +47,13 @@ input:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .bar{height:6px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent);width:0}
 .small{font-size:13px;color:var(--muted)}
+.prog{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg)}
+.prog .pct{font-size:22px;font-weight:600}
+.prog .bar.big{height:10px;border-radius:5px}
+.prog svg{display:block;width:100%;height:60px;margin-top:10px;border-radius:8px;background:var(--panel)}
+.prog .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;font-size:13px}
+.prog .grid3 span{display:block;color:var(--muted);font-size:12px}
+.prog .file{margin-top:10px;font-size:13px;overflow-wrap:anywhere}
 .check{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:var(--text)}
 .check input{width:18px;height:18px}
 .links{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
@@ -154,7 +161,7 @@ const EN = {
   'Pausar': 'Pause', 'Reanudar': 'Resume', 'Quitar': 'Remove', 'Abrir en el PC': 'Open on PC', 'Ver en DrivePanel': 'View in DrivePanel',
   'Al día': 'Up to date', 'Subiendo': 'Uploading', 'Preparando…': 'Preparing…', 'En pausa': 'Paused',
   'No encuentro esta carpeta en el PC. ¿La has movido o es un disco que no está conectado?': 'This folder cannot be found on the PC. Has it been moved, or is it on a drive that is not connected?',
-  'Ha habido un problema': 'There was a problem', 'archivos': 'files', 'pendientes': 'pending', 'subidos': 'uploaded',
+  'Ha habido un problema': 'There was a problem', 'archivos': 'files', 'pendientes': 'pending', 'completado': 'complete', 'Velocidad': 'Speed', 'Tiempo restante': 'Time left', 'Subido': 'Uploaded', 'de': 'of', 'Midiendo…': 'Measuring…', 'Calculando…': 'Calculating…', 'subidos': 'uploaded',
   'última vez': 'last time', 'Comprobando la cuenta…': 'Checking the account…', 'Conectado. Ya puedes elegir carpetas.': 'Connected. You can now choose folders.',
   'Usuario o contraseña incorrectos.': 'Wrong username or password.', 'No se puede llegar a DrivePanel en esa dirección. Revisa que esté bien escrita y que el PC tenga internet.': 'DrivePanel cannot be reached at that address. Check that it is typed correctly and that the PC is online.',
   'Esa dirección no parece de DrivePanel.': 'That address does not look like DrivePanel.', 'Rellena la dirección, el usuario y la contraseña.': 'Fill in the address, username and password.',
@@ -229,7 +236,7 @@ function paint() {
     const s = p.status; let line = '', bar = '';
     const st = S.paused ? 'paused' : s.state;
     if (st === 'ok') line = `${t('Al día')} · ${s.files} ${t('archivos')}${s.lastSync ? ' · ' + t('última vez') + ' ' + ago(s.lastSync) : ''}`;
-    else if (st === 'busy' && s.current) { line = `${t('Subiendo')} ${esc(s.current)} · ${s.pending} ${t('pendientes')}`; bar = `<div class="bar"><i style="width:${s.curSize ? Math.round(100 * s.curDone / s.curSize) : 100}%"></i></div><div class="small">${size(s.curDone)} / ${size(s.curSize)}</div>`; }
+    else if (st === 'busy' && s.current) { line = `${t('Subiendo')} · ${s.pending} ${t('pendientes')}`; bar = progHtml(p.id, s); }
     else if (st === 'busy') line = s.pending ? `${t('Esperando a que se termine de copiar')} · ${s.pending} ${t('pendientes')}` : t('Preparando…');
     else if (st === 'waiting') line = t('Preparando…');
     else if (st === 'paused') line = t('En pausa');
@@ -246,6 +253,37 @@ function paint() {
       <div class="links"><button class="btn" data-a="folder">${t('Abrir en el PC')}</button><button class="btn" data-a="remote">${t('Ver en DrivePanel')}</button><button class="btn danger" data-a="remove">${t('Quitar')}</button></div>
     </div>`;
   }).join('');
+}
+/* progreso como en la web: porcentaje, velocidad, tiempo que queda y gráfico de velocidad */
+const SP = {};
+function speedOf(id, s) {
+  const v = (s.bytesDone || 0) + (s.curDone || 0), now = Date.now();
+  const a = SP[id] = SP[id] || {samples: [], graph: []};
+  if (a.total !== s.bytesTotal || v < (a.samples.at(-1)?.v ?? 0)) { a.samples = []; a.graph = []; a.total = s.bytesTotal; }
+  a.samples.push({t: now, v}); while (a.samples.length > 2 && now - a.samples[0].t > 8000) a.samples.shift();
+  const f = a.samples[0], l = a.samples.at(-1), sp = l.t > f.t ? (l.v - f.v) / ((l.t - f.t) / 1000) : 0;
+  a.graph.push(sp); if (a.graph.length > 90) a.graph.shift();
+  return {v, sp, graph: a.graph};
+}
+function fmtTime(sec) {
+  if (!isFinite(sec) || sec <= 0) return t('Calculando…');
+  if (sec < 60) return Math.ceil(sec) + ' s';
+  if (sec < 3600) return Math.ceil(sec / 60) + ' min';
+  return Math.floor(sec / 3600) + ' h ' + Math.round(sec % 3600 / 60) + ' min';
+}
+function progHtml(id, s) {
+  const {v, sp, graph} = speedOf(id, s), total = Math.max(s.bytesTotal || 0, v, 1);
+  const pct = Math.min(100, Math.floor(100 * v / total)), fpct = s.curSize ? Math.floor(100 * s.curDone / s.curSize) : 100;
+  const max = Math.max(...graph, 1), W = 300, H = 60;
+  const pts = graph.map((g, i) => `${(i / Math.max(graph.length - 1, 1) * W).toFixed(1)},${(H - 4 - g / max * (H - 10)).toFixed(1)}`).join(' ');
+  return `<div class="prog"><div><span class="pct">${pct}%</span> ${t('completado')}</div>
+    <div class="bar big"><i style="width:${pct}%"></i></div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${graph.length > 1 ? `<polyline points="0,${H} ${pts} ${W},${H}" fill="var(--accent-soft)" stroke="none"/><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}</svg>
+    <div class="grid3"><div><span>${t('Velocidad')}</span>${sp ? size(Math.round(sp)) + '/s' : t('Midiendo…')}</div>
+      <div><span>${t('Tiempo restante')}</span>${sp ? fmtTime((total - v) / sp) : t('Calculando…')}</div>
+      <div><span>${t('Subido')}</span>${size(v)} ${t('de')} ${size(total)}</div></div>
+    <div class="file">${t('Subiendo')}: <b>${esc(s.current)}</b> · ${fpct}% (${size(s.curDone)} / ${size(s.curSize)})</div>
+    <div class="bar"><i style="width:${fpct}%"></i></div></div>`;
 }
 async function refresh() { try { S = await api('state'); paint(); } catch (e) {} }
 $('#pairs').onclick = async e => {

@@ -5,6 +5,11 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.25
+
+- **Programa para Windows 1.0.5:** la ventana del programa enseña el progreso como la web: porcentaje, gráfico de velocidad, tiempo que queda y cuánto lleva subido.
+- Si abres una carpeta que no está en tu cuenta (por ejemplo, con otro usuario abierto), ahora lo explica en vez de dar solo un error.
+
 ## 1.0.24
 
 - **Sincronizar desde el navegador, más rápido:** lo que metes en la carpeta se sube en unos segundos. Los archivos grandes se suben cuando terminan de copiarse.

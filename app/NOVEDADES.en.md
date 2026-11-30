@@ -2,6 +2,11 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.25
+
+- **Windows program 1.0.5:** the program window shows progress like the web: percentage, speed graph, time left and how much has been uploaded.
+- If you open a folder that is not in your account (for example, with another user signed in), it now explains why instead of just showing an error.
+
 ## 1.0.24
 
 - **Faster sync from the browser:** whatever you put in the folder is uploaded within seconds. Large files upload once they finish copying.

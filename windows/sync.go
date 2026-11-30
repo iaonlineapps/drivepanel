@@ -33,17 +33,19 @@ type pairState struct {
 }
 
 type PairStatus struct {
-	State     string    `json:"state"` // ok, busy, error, nofolder, confirm, paused, waiting
-	Current   string    `json:"current"`
-	CurDone   int64     `json:"curDone"`
-	CurSize   int64     `json:"curSize"`
-	Pending   int       `json:"pending"`
-	Files     int       `json:"files"`
-	Uploaded  int       `json:"uploaded"`
-	LastSync  time.Time `json:"lastSync"`
-	Error     string    `json:"error"`
-	Confirm   int       `json:"confirm"`
-	ErrorFile string    `json:"errorFile"`
+	State      string    `json:"state"` // ok, busy, error, nofolder, confirm, paused, waiting
+	Current    string    `json:"current"`
+	CurDone    int64     `json:"curDone"`
+	CurSize    int64     `json:"curSize"`
+	Pending    int       `json:"pending"`
+	BytesTotal int64     `json:"bytesTotal"` // lo que hay que subir en esta vuelta
+	BytesDone  int64     `json:"bytesDone"`  // lo ya subido de eso (sin contar el archivo actual)
+	Files      int       `json:"files"`
+	Uploaded   int       `json:"uploaded"`
+	LastSync   time.Time `json:"lastSync"`
+	Error      string    `json:"error"`
+	Confirm    int       `json:"confirm"`
+	ErrorFile  string    `json:"errorFile"`
 }
 
 var (
@@ -316,7 +318,12 @@ func syncPair(p Pair, d *Dav, full bool, gen int64) error {
 		}
 	}
 	sort.Strings(todo)
+	var total int64
+	for _, rel := range todo {
+		total += files[rel].Size
+	}
 	setStatus(id, func(s *PairStatus) {
+		s.BytesTotal, s.BytesDone = total, 0
 		s.Pending = len(todo) + waiting
 		s.Files = len(files)
 		if len(todo) > 0 {
@@ -349,13 +356,14 @@ func syncPair(p Pair, d *Dav, full bool, gen int64) error {
 				st.Files[rel] = nf
 			}
 		}
-		setStatus(id, func(s *PairStatus) { s.Uploaded++ })
+		sz := files[rel].Size
+		setStatus(id, func(s *PairStatus) { s.Uploaded++; s.BytesDone += sz })
 		if time.Since(lastSave) > 10*time.Second {
 			saveState(id, st)
 			lastSave = time.Now()
 		}
 	}
-	setStatus(id, func(s *PairStatus) { s.Current = ""; s.CurDone = 0; s.CurSize = 0 })
+	setStatus(id, func(s *PairStatus) { s.Current = ""; s.CurDone = 0; s.CurSize = 0; s.BytesTotal = 0; s.BytesDone = 0 })
 
 	// lo que ya no está en el PC
 	var goneDirs, goneFiles []string

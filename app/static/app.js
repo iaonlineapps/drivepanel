@@ -352,7 +352,15 @@ async function load() {
       else { const r = await api('/api/shares'); S.sharesData = r; data = {items: r.withme}; }
     }
     S.items = data.items;
-  } catch (e) { c.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  } catch (e) {
+    // carpeta que no existe (p. ej. un enlace de «Ver en DrivePanel» con otra cuenta abierta o antes de que se suba nada)
+    const missing = S.view === 'drive' && S.path && !S.q && /no existe|not exist/i.test(e.message);
+    c.innerHTML = missing ? `<div class="empty"><p>${t('La carpeta «{p}» no está en la cuenta «{u}».', {p: esc(S.path), u: esc(S.me.username)})}</p>
+      <p>${t('Puede que todavía no se haya subido nada a ella, o que el programa use otro usuario: entra con ese usuario.')}</p>
+      <p><button class="btn primary" id="goUp">${t('Ir a Mi unidad')}</button></p></div>` : `<div class="empty">${esc(e.message)}</div>`;
+    if (missing) $('#goUp').onclick = () => go('drive');
+    return;
+  }
   render();
 }
 
