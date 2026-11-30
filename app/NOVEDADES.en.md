@@ -2,6 +2,12 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.26
+
+- **Windows program 1.0.6, much faster:** if the PC is on the same network as your server (Raspberry Pi, mini PC…), it finds it by itself and uploads directly over the home network, at your network's full speed. Away from home it goes back to uploading over the internet on its own.
+- Over the internet it uploads 3 files at once to make better use of the line.
+- The program window shows how it is uploading: ⚡ home network or 🌐 internet.
+
 ## 1.0.25
 
 - **Windows program 1.0.5:** the program window shows progress like the web: percentage, speed graph, time left and how much has been uploaded.

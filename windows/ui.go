@@ -126,6 +126,7 @@ func stateView() map[string]any {
 		"authError": authFailed.Load(),
 		"quota":     quotaFull.Load(),
 		"offline":   off,
+		"lan":       lanLabel(),
 		"autostart": getAutostart(),
 		"installed": isInstalled(),
 	}

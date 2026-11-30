@@ -38,6 +38,7 @@ type PairStatus struct {
 	CurDone    int64     `json:"curDone"`
 	CurSize    int64     `json:"curSize"`
 	Pending    int       `json:"pending"`
+	Active     int       `json:"active"`     // cuántos archivos se suben a la vez ahora
 	BytesTotal int64     `json:"bytesTotal"` // lo que hay que subir en esta vuelta
 	BytesDone  int64     `json:"bytesDone"`  // lo ya subido de eso (sin contar el archivo actual)
 	Files      int       `json:"files"`
@@ -330,38 +331,70 @@ func syncPair(p Pair, d *Dav, full bool, gen int64) error {
 			s.State = "busy"
 		}
 	})
+	// se suben varios archivos a la vez: por internet (Pangolin, Cloudflare...) una sola
+	// conexión no llena la línea; con varias, sí
 	lastSave := time.Now()
 	failed := 0
-	for i, rel := range todo {
-		if generation.Load() != gen {
-			saveState(id, st)
-			return errStop
-		}
-		err := uploadOne(p, d, remote, rel, len(todo)-i+waiting)
-		if err != nil {
-			if errors.Is(err, errAuth) || errors.Is(err, errQuota) || isNetErr(err) {
-				saveState(id, st)
-				return err
+	var mu sync.Mutex // st.Files, failed, lastSave
+	var fatal error
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for w := 0; w < parallelUploads; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				rel := todo[i]
+				err := uploadOne(p, d, remote, rel, len(todo)-i+waiting)
+				mu.Lock()
+				if err != nil {
+					if errors.Is(err, errAuth) || errors.Is(err, errQuota) || isNetErr(err) {
+						if fatal == nil {
+							fatal = err
+						}
+					} else if !errors.Is(err, fs.ErrNotExist) {
+						failed++
+						e := err.Error()
+						setStatus(id, func(s *PairStatus) { s.ErrorFile = rel; s.Error = e })
+					}
+					mu.Unlock()
+					continue
+				}
+				if f, err := os.Stat(filepath.Join(p.Local, filepath.FromSlash(rel))); err == nil {
+					nf := FS{f.Size(), f.ModTime().UnixNano()}
+					if nf == files[rel] {
+						st.Files[rel] = nf
+					}
+				}
+				sz := files[rel].Size
+				setStatus(id, func(s *PairStatus) { s.Uploaded++; s.BytesDone += sz })
+				if time.Since(lastSave) > 10*time.Second {
+					saveState(id, st)
+					lastSave = time.Now()
+				}
+				mu.Unlock()
 			}
-			if !errors.Is(err, fs.ErrNotExist) {
-				failed++
-				e := err.Error()
-				setStatus(id, func(s *PairStatus) { s.ErrorFile = rel; s.Error = e })
-			}
-			continue
+		}()
+	}
+feed:
+	for i := range todo {
+		mu.Lock()
+		stop := fatal != nil
+		mu.Unlock()
+		if stop || generation.Load() != gen {
+			break feed
 		}
-		if f, err := os.Stat(filepath.Join(p.Local, filepath.FromSlash(rel))); err == nil {
-			nf := FS{f.Size(), f.ModTime().UnixNano()}
-			if nf == files[rel] {
-				st.Files[rel] = nf
-			}
-		}
-		sz := files[rel].Size
-		setStatus(id, func(s *PairStatus) { s.Uploaded++; s.BytesDone += sz })
-		if time.Since(lastSave) > 10*time.Second {
-			saveState(id, st)
-			lastSave = time.Now()
-		}
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
+	if fatal != nil {
+		saveState(id, st)
+		return fatal
+	}
+	if generation.Load() != gen {
+		saveState(id, st)
+		return errStop
 	}
 	setStatus(id, func(s *PairStatus) { s.Current = ""; s.CurDone = 0; s.CurSize = 0; s.BytesTotal = 0; s.BytesDone = 0 })
 
@@ -475,13 +508,8 @@ func uploadOne(p Pair, d *Dav, remote, rel string, left int) error {
 		return err
 	}
 	size := info.Size()
-	setStatus(p.ID, func(s *PairStatus) {
-		s.Current = rel
-		s.CurDone = 0
-		s.CurSize = size
-		s.Pending = left
-		s.State = "busy"
-	})
+	cur := activeAdd(p.ID, rel, size, left)
+	defer activeDel(p.ID, rel)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var last atomic.Int64
@@ -508,7 +536,8 @@ func uploadOne(p Pair, d *Dav, remote, rel string, left int) error {
 	pr := &progressReader{r: io.LimitReader(f, size), done: &n, last: &last, fn: func(v int64) {
 		if time.Since(tick) > 200*time.Millisecond || v == size {
 			tick = time.Now()
-			setStatus(p.ID, func(s *PairStatus) { s.CurDone = v })
+			cur.Store(v)
+			activeShow(p.ID)
 		}
 	}}
 	return d.Put(ctx, joinRemote(remote, rel), pr, size)
@@ -531,6 +560,7 @@ func runSync() {
 			}
 		} else if !authFailed.Load() {
 			d := newDav(c.Server, c.User, pass)
+			d.lan = checkLAN(normServer(c.Server))
 			start := time.Now()
 			netErr := ""
 			quotaFull.Store(false)
@@ -553,6 +583,18 @@ func runSync() {
 				}
 				if authFailed.Load() || generation.Load() != gen {
 					break
+				}
+			}
+			if netErr != "" && d.lan != "" {
+				// la red de casa no responde: la próxima vuelta va por internet, sin esperar
+				lanFailed()
+				netErr = ""
+				for _, p := range c.Pairs {
+					setStatus(p.ID, func(s *PairStatus) {
+						if s.State == "offline" {
+							s.State = "waiting"
+						}
+					})
 				}
 			}
 			offline.Store(netErr)
@@ -607,4 +649,58 @@ func reportDevice(d *Dav, c Config) {
 	if d.Report(body) == nil {
 		lastReport, lastReportBody = time.Now(), key
 	}
+}
+
+// archivos que se están subiendo ahora mismo (varios a la vez), para enseñar el progreso
+const parallelUploads = 3
+
+type activeFile struct {
+	size int64
+	done *atomic.Int64
+	at   time.Time
+}
+
+var (
+	actMu  sync.Mutex
+	active = map[string]map[string]*activeFile{}
+)
+
+func activeAdd(id, rel string, size int64, left int) *atomic.Int64 {
+	v := &atomic.Int64{}
+	actMu.Lock()
+	if active[id] == nil {
+		active[id] = map[string]*activeFile{}
+	}
+	active[id][rel] = &activeFile{size: size, done: v, at: time.Now()}
+	actMu.Unlock()
+	setStatus(id, func(s *PairStatus) { s.Pending = left; s.State = "busy" })
+	activeShow(id)
+	return v
+}
+
+func activeDel(id, rel string) {
+	actMu.Lock()
+	delete(active[id], rel)
+	actMu.Unlock()
+	activeShow(id)
+}
+
+// activeShow junta lo que se sube a la vez: el más antiguo da el nombre y se suman los bytes
+func activeShow(id string) {
+	actMu.Lock()
+	var name string
+	var first time.Time
+	var done, size int64
+	for rel, a := range active[id] {
+		done += a.done.Load()
+		size += a.size
+		if name == "" || a.at.Before(first) {
+			name, first = rel, a.at
+		}
+	}
+	n := len(active[id])
+	actMu.Unlock()
+	setStatus(id, func(s *PairStatus) {
+		s.Current, s.CurDone, s.CurSize, s.Active = name, done, size, n
+	})
 }

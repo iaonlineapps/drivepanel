@@ -27,7 +27,15 @@ func (e HTTPError) Error() string { return fmt.Sprintf("HTTP %d", e.Code) }
 
 type Dav struct {
 	server, user, pass string
+	lan                string // si no está vacío, se sube directo por la red de casa (lan.go)
 	hc                 *http.Client
+}
+
+func (d *Dav) base() string {
+	if d.lan != "" {
+		return d.lan
+	}
+	return d.server
 }
 
 func newDav(server, user, pass string) *Dav {
@@ -49,7 +57,7 @@ func escPath(rel string) string {
 }
 
 func (d *Dav) url(rel string, dir bool) string {
-	u := d.server + "/dav/" + escPath(rel)
+	u := d.base() + "/dav/" + escPath(rel)
 	if dir && rel != "" && !strings.HasSuffix(u, "/") {
 		u += "/"
 	}
@@ -269,7 +277,7 @@ func (d *Dav) Delete(rel string, dir bool) error {
 
 // Report avisa a DrivePanel de qué carpetas sincroniza este PC (sale en la web).
 func (d *Dav) Report(body []byte) error {
-	req, err := http.NewRequest("POST", d.server+"/api/sync/report", bytes.NewReader(body))
+	req, err := http.NewRequest("POST", d.base()+"/api/sync/report", bytes.NewReader(body))
 	if err != nil {
 		return err
 	}

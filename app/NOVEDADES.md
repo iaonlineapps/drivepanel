@@ -5,6 +5,12 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.26
+
+- **Programa para Windows 1.0.6, mucho más rápido:** si el PC está en la misma red que tu servidor (Raspberry Pi, mini PC…), lo encuentra solo y sube directo por la red de casa, a toda la velocidad de tu red. Fuera de casa vuelve solo a subir por internet.
+- Por internet sube 3 archivos a la vez para aprovechar mejor la línea.
+- La ventana del programa dice por dónde está subiendo: ⚡ red de casa o 🌐 internet.
+
 ## 1.0.25
 
 - **Programa para Windows 1.0.5:** la ventana del programa enseña el progreso como la web: porcentaje, gráfico de velocidad, tiempo que queda y cuánto lleva subido.

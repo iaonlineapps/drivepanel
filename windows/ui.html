@@ -98,6 +98,7 @@ dialog h3{margin:0 0 10px}
         <button class="btn" id="nowBtn" data-t>Sincronizar ahora</button>
       </div>
     </div>
+    <p class="small" id="via" style="margin:8px 0 0"></p>
     <p class="small" data-t>Todo lo que pongas o cambies en estas carpetas del PC se sube solo a DrivePanel. Lo que hagas en la web no cambia nada en tu PC.</p>
     <div id="pairs"></div>
     <div class="actions"><button class="btn primary" id="addBtn" data-t>+ Añadir una carpeta del PC</button></div>
@@ -161,7 +162,7 @@ const EN = {
   'Pausar': 'Pause', 'Reanudar': 'Resume', 'Quitar': 'Remove', 'Abrir en el PC': 'Open on PC', 'Ver en DrivePanel': 'View in DrivePanel',
   'Al día': 'Up to date', 'Subiendo': 'Uploading', 'Preparando…': 'Preparing…', 'En pausa': 'Paused',
   'No encuentro esta carpeta en el PC. ¿La has movido o es un disco que no está conectado?': 'This folder cannot be found on the PC. Has it been moved, or is it on a drive that is not connected?',
-  'Ha habido un problema': 'There was a problem', 'archivos': 'files', 'pendientes': 'pending', 'completado': 'complete', 'Velocidad': 'Speed', 'Tiempo restante': 'Time left', 'Subido': 'Uploaded', 'de': 'of', 'Midiendo…': 'Measuring…', 'Calculando…': 'Calculating…', 'subidos': 'uploaded',
+  'Ha habido un problema': 'There was a problem', 'archivos': 'files', 'pendientes': 'pending', 'Subiendo por la red de casa (máxima velocidad)': 'Uploading over the home network (full speed)', 'Subiendo por internet': 'Uploading over the internet', 'y {n} más a la vez': 'and {n} more at once', 'completado': 'complete', 'Velocidad': 'Speed', 'Tiempo restante': 'Time left', 'Subido': 'Uploaded', 'de': 'of', 'Midiendo…': 'Measuring…', 'Calculando…': 'Calculating…', 'subidos': 'uploaded',
   'última vez': 'last time', 'Comprobando la cuenta…': 'Checking the account…', 'Conectado. Ya puedes elegir carpetas.': 'Connected. You can now choose folders.',
   'Usuario o contraseña incorrectos.': 'Wrong username or password.', 'No se puede llegar a DrivePanel en esa dirección. Revisa que esté bien escrita y que el PC tenga internet.': 'DrivePanel cannot be reached at that address. Check that it is typed correctly and that the PC is online.',
   'Esa dirección no parece de DrivePanel.': 'That address does not look like DrivePanel.', 'Rellena la dirección, el usuario y la contraseña.': 'Fill in the address, username and password.',
@@ -227,6 +228,8 @@ function paint() {
   else if (S.paused && S.pairs.length) msg = t('Todo en pausa');
   b.textContent = msg; b.className = 'banner' + (err ? ' err' : '') + (msg ? '' : ' hidden');
 
+  const via = $('#via');
+  if (via) { via.textContent = !S.hasPass || !S.pairs.length ? '' : S.lan ? '⚡ ' + t('Subiendo por la red de casa (máxima velocidad)') + ' · ' + S.lan : '🌐 ' + t('Subiendo por internet'); }
   const box = $('#pairs');
   if (!S.hasPass) { box.innerHTML = `<p class="small">${t('Primero conecta tu cuenta (paso 1).')}</p>`; $('#addBtn').disabled = true; return; }
   $('#addBtn').disabled = false;
@@ -282,7 +285,7 @@ function progHtml(id, s) {
     <div class="grid3"><div><span>${t('Velocidad')}</span>${sp ? size(Math.round(sp)) + '/s' : t('Midiendo…')}</div>
       <div><span>${t('Tiempo restante')}</span>${sp ? fmtTime((total - v) / sp) : t('Calculando…')}</div>
       <div><span>${t('Subido')}</span>${size(v)} ${t('de')} ${size(total)}</div></div>
-    <div class="file">${t('Subiendo')}: <b>${esc(s.current)}</b> · ${fpct}% (${size(s.curDone)} / ${size(s.curSize)})</div>
+    <div class="file">${t('Subiendo')}: <b>${esc(s.current)}</b>${s.active > 1 ? ` ${t('y {n} más a la vez').replace('{n}', s.active - 1)}` : ''} · ${fpct}% (${size(s.curDone)} / ${size(s.curSize)})</div>
     <div class="bar"><i style="width:${fpct}%"></i></div></div>`;
 }
 async function refresh() { try { S = await api('state'); paint(); } catch (e) {} }

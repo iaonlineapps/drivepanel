@@ -1633,6 +1633,12 @@ async def sync_report(request: Request):
     return {"ok": True}
 
 
+@app.get("/api/sync/id")
+def sync_id():
+    # sin sesión: solo dice «soy este DrivePanel» (sirve para encontrarlo en la red de casa)
+    return {"id": syncdev.server_id(), "app": "drivepanel"}
+
+
 @app.get("/api/sync/devices")
 def sync_devices(u=Depends(current_user)):
     return {"devices": syncdev.devices(u["username"]), "now": int(time.time())}

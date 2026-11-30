@@ -7,6 +7,7 @@ package main
 import (
 	"encoding/base64"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 )
@@ -31,6 +32,9 @@ func deviceKind() string { return "desktop" }
 func quit()              { os.Exit(0) }
 
 func main() {
+	if v := os.Getenv("DP_TEST_NET"); v != "" { // p. ej. 127.0.0.1: simula la red de casa
+		testNets = append(testNets, net.ParseIP(v).To4())
+	}
 	loadConfig()
 	if err := startUI(); err != nil {
 		panic(err)

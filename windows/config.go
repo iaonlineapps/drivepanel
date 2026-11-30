@@ -28,7 +28,16 @@ type Config struct {
 	Lang    string `json:"lang"`
 	Paused  bool   `json:"paused"`
 	Pairs   []Pair `json:"pairs"`
-	Device  string `json:"device"` // identificador de este PC para la lista de dispositivos
+	Device  string `json:"device"`        // identificador de este PC para la lista de dispositivos
+	LanURL  string `json:"lan,omitempty"` // dónde se encontró el servidor en la red de casa la última vez
+}
+
+// updateConfig cambia algo de los ajustes y lo guarda (sin cortar lo que se esté subiendo).
+func updateConfig(f func(c *Config)) {
+	cfgMu.Lock()
+	defer cfgMu.Unlock()
+	f(&cfg)
+	saveConfigLocked()
 }
 
 var (

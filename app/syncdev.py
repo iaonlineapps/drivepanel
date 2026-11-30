@@ -77,3 +77,20 @@ def basic_auth(header: str):
         return user, pw
     except Exception:
         return None
+
+
+def server_id() -> str:
+    """Identificador fijo y al azar de este DrivePanel. El programa de Windows lo pide por
+    internet y luego busca en la red de casa quién contesta lo mismo: así sube directo a la
+    Pi (mucho más rápido) sin que nadie tenga que escribir su IP."""
+    p = _DIR / "server-id"
+    try:
+        v = p.read_text(encoding="utf-8").strip()
+        if re.fullmatch(r"[0-9a-f]{32}", v):
+            return v
+    except OSError:
+        pass
+    v = os.urandom(16).hex()
+    with _lock:
+        p.write_text(v, encoding="utf-8")
+    return v
