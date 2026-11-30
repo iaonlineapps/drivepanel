@@ -692,7 +692,6 @@
  "Proyecto sin ánimo de lucro, gratis y sin anuncios": "Non-profit project, free and ad-free",
  "App creada con ayuda de inteligencia artificial (IA)": "App made with the help of artificial intelligence (AI)",
  "Uso personal no comercial": "Personal, non-commercial use",
- "<b>Descarga DrivePanel para Windows</b> y ábrelo con doble clic. Se instala solo, sin preguntas. Si Windows avisa, pulsa «Más información» y luego «Ejecutar de todas formas».": "<b>Download DrivePanel for Windows</b> and double-click it. It installs itself, no questions asked. If Windows shows a warning, click «More info» and then «Run anyway».",
  "Descargar para Windows": "Download for Windows",
  "Elige la carpeta del PC y listo. Se queda con un icono junto al reloj y arranca solo con Windows.": "Choose the PC folder and you're done. It stays as an icon next to the clock and starts with Windows.",
  "Pulsa <b>«Vincular este PC»</b>: se abre con tu dirección y tu usuario ya puestos. Solo falta la contraseña.": "Click <b>«Link this PC»</b>: it opens with your address and username already filled in. You only need to type your password.",
@@ -715,5 +714,6 @@
  "Actualizar la página": "Reload the page",
  "Actualizar la lista": "Refresh the list",
  "Actualizando…": "Reloading…",
- "Página actualizada": "Page reloaded"
+ "Página actualizada": "Page reloaded",
+ "<b>Descarga el instalador de DrivePanel para Windows</b>, ábrelo con doble clic y pulsa «Instalar». Si Windows avisa, pulsa «Más información» y luego «Ejecutar de todas formas».": "<b>Download the DrivePanel for Windows installer</b>, double-click it and click «Install». If Windows shows a warning, click «More info» and then «Run anyway»."
 }

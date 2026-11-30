@@ -5,6 +5,12 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.19
+- **DrivePanel para Windows con instalador normal:** ahora se descarga un instalador
+  («DrivePanel-Windows-Instalador.exe») que lo pone en el PC, crea los accesos directos y se puede
+  quitar desde Configuración de Windows → Aplicaciones. El programa ya no usa PowerShell ni se copia
+  a sí mismo, que era lo que hacía que algunos antivirus (como Bitdefender) lo confundieran con un virus.
+
 ## 1.0.18
 - **Sincronizar carpetas (como MEGA):** en el menú (tu foto o «Acciones») → «Sincronizar carpetas».
   Eliges carpetas de tu PC, tablet o móvil y todo lo que pongas o cambies en ellas se sube solo a

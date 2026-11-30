@@ -822,7 +822,7 @@ async function pcSyncDialog() {
     <div id="pcsyncDevs" class="pcsync-devs">…</div>
     <h4 class="pcsync-h">${t('Añadir un PC con Windows')}</h4>
     <ol class="pcsync-steps">
-      <li>${t('<b>Descarga DrivePanel para Windows</b> y ábrelo con doble clic. Se instala solo, sin preguntas. Si Windows avisa, pulsa «Más información» y luego «Ejecutar de todas formas».')}</li>
+      <li>${t('<b>Descarga el instalador de DrivePanel para Windows</b>, ábrelo con doble clic y pulsa «Instalar». Si Windows avisa, pulsa «Más información» y luego «Ejecutar de todas formas».')}</li>
       <li>${t('Pulsa <b>«Vincular este PC»</b>: se abre con tu dirección y tu usuario ya puestos. Solo falta la contraseña.')}</li>
       <li>${t('Elige la carpeta del PC y listo. Se queda con un icono junto al reloj y arranca solo con Windows.')}</li>
     </ol>
@@ -831,7 +831,7 @@ async function pcSyncDialog() {
     <label>${t('Dirección del servidor')}</label><div class="copy">${esc(location.origin)}</div>
     <div class="actions pcsync-actions"><button class="btn" data-close>${t('Cerrar')}</button>
       <a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${t('Vincular este PC')}</a>
-      <a class="btn primary" href="/static/descargas/DrivePanel-Windows.exe" download>${t('Descargar para Windows')}</a></div>`);
+      <a class="btn primary" href="/static/descargas/DrivePanel-Windows-Instalador.exe" download>${t('Descargar para Windows')}</a></div>`);
   const appBtn = $('#pcsyncApp'); if (appBtn) appBtn.onclick = () => { closeDialog(); window.DPAndroid.openSync(); };
   const box = $('#pcsyncDevs');
   const paint = async () => {
