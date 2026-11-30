@@ -558,3 +558,15 @@ table.list{width:100%;border-collapse:collapse}
 .pcsync-actions{flex-wrap:wrap}
 .pcsync-actions a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center}
 .pcsync-actions a.btn.primary{color:#fff}
+.pcsync-h{margin:14px 0 6px;font-size:14px}
+.pcsync-devs{display:flex;flex-direction:column;gap:8px}
+.pcsync-empty,.pcsync-none{color:var(--muted);font-size:13px}
+.pcsync-dev{background:var(--card);border-radius:10px;padding:8px 10px}
+.pcsync-head{display:flex;align-items:center;gap:10px}
+.pcsync-ico{font-size:22px}
+.pcsync-name{flex:1;min-width:0;display:flex;flex-direction:column}
+.pcsync-name span{color:var(--muted);font-size:12px}
+.pcsync-dev ul{margin:6px 0 2px;padding-left:34px;font-size:13px}
+.pcsync-dev li{overflow-wrap:anywhere;margin:2px 0}
+.pcsync-local{color:var(--muted)}
+.pcsync-android{font-size:13px}

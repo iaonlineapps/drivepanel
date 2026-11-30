@@ -53,8 +53,8 @@ var (
 	confirms   = map[string]string{} // id -> "yes" / "no"
 	authFailed atomic.Bool
 	quotaFull  atomic.Bool
-	offline    atomic.Value // string con el último error de conexión
-	generation atomic.Int64 // sube cuando cambian los ajustes: corta lo que se esté haciendo
+	offline    atomic.Value         // string con el último error de conexión
+	generation atomic.Int64         // sube cuando cambian los ajustes: corta lo que se esté haciendo
 	trigger    = make(chan bool, 1) // true = revisar también lo que hay en DrivePanel
 	lastRound  atomic.Value         // time.Time
 )
@@ -282,7 +282,9 @@ func syncPair(p Pair, d *Dav, full bool, gen int64) error {
 			newDirs = append(newDirs, rel)
 		}
 	}
-	sort.Slice(newDirs, func(i, j int) bool { return strings.Count(newDirs[i], "/") < strings.Count(newDirs[j], "/") || (strings.Count(newDirs[i], "/") == strings.Count(newDirs[j], "/") && newDirs[i] < newDirs[j]) })
+	sort.Slice(newDirs, func(i, j int) bool {
+		return strings.Count(newDirs[i], "/") < strings.Count(newDirs[j], "/") || (strings.Count(newDirs[i], "/") == strings.Count(newDirs[j], "/") && newDirs[i] < newDirs[j])
+	})
 	for _, rel := range newDirs {
 		if generation.Load() != gen {
 			return errStop
@@ -465,7 +467,13 @@ func uploadOne(p Pair, d *Dav, remote, rel string, left int) error {
 		return err
 	}
 	size := info.Size()
-	setStatus(p.ID, func(s *PairStatus) { s.Current = rel; s.CurDone = 0; s.CurSize = size; s.Pending = left; s.State = "busy" })
+	setStatus(p.ID, func(s *PairStatus) {
+		s.Current = rel
+		s.CurDone = 0
+		s.CurSize = size
+		s.Pending = left
+		s.State = "busy"
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var last atomic.Int64
@@ -540,6 +548,9 @@ func runSync() {
 				}
 			}
 			offline.Store(netErr)
+			if netErr == "" && !authFailed.Load() {
+				reportDevice(d, c)
+			}
 			lastRound.Store(time.Now())
 			full = false
 			if time.Since(lastFull) > 6*time.Hour {
@@ -565,5 +576,27 @@ func runSync() {
 			}
 		case <-time.After(interval):
 		}
+	}
+}
+
+var lastReport time.Time
+var lastReportBody string
+
+// reportDevice manda a DrivePanel el nombre del PC y sus carpetas (cada 5 minutos o si cambia algo).
+func reportDevice(d *Dav, c Config) {
+	host, _ := os.Hostname()
+	st := snapshotStatus()
+	folders := []map[string]any{}
+	for _, p := range c.Pairs {
+		s := st[p.ID]
+		folders = append(folders, map[string]any{"local": p.Local, "remote": normRemote(p.Remote), "state": s.State, "files": s.Files})
+	}
+	body, _ := json.Marshal(map[string]any{"id": c.Device, "name": host, "kind": deviceKind(), "app": "windows", "version": Version, "folders": folders})
+	key := string(body)
+	if key == lastReportBody && time.Since(lastReport) < 5*time.Minute {
+		return
+	}
+	if d.Report(body) == nil {
+		lastReport, lastReportBody = time.Now(), key
 	}
 }

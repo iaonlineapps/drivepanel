@@ -797,22 +797,53 @@ function copy(text) {
     const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); toast(window.t('Copiado')); } catch (e) {} t.remove();
   });
 }
-// Sincronizar carpetas del PC: se descarga «DrivePanel para Windows» desde este mismo servidor.
-// «Vincular este PC» abre sus ajustes (funcionan en el propio PC, 127.0.0.1:8099) con la
-// dirección y el usuario ya puestos.
-function pcSyncDialog() {
+// Sincronizar carpetas: lista de dispositivos que sincronizan (PC con «DrivePanel para Windows»,
+// tablets y móviles con la app) y cómo añadir un PC. El programa de Windows se descarga desde
+// este mismo servidor; «Vincular este PC» abre sus ajustes (en el propio PC, 127.0.0.1:8099)
+// con la dirección y el usuario ya puestos.
+const DEV_KIND = {desktop: ['🖥️', 'PC de sobremesa'], laptop: ['💻', 'Portátil'], tablet: ['📱', 'Tablet'], phone: ['📱', 'Móvil']};
+function devicesHtml(list) {
+  if (!list.length) return `<div class="pcsync-empty">${t('Todavía no hay ningún dispositivo sincronizando carpetas.')}</div>`;
+  return list.map(d => {
+    const k = DEV_KIND[d.kind] || DEV_KIND.desktop, old = Date.now() / 1000 - d.seen > 3 * 86400;
+    const folders = (d.folders || []).map(f => `<li><span class="pcsync-local">${esc(f.local)}</span> → <a href="#/drive/${f.remote.split('/').map(enc).join('/')}" data-close>${esc(t('Mi unidad'))} / ${esc(f.remote)}</a></li>`).join('')
+      || `<li class="pcsync-none">${t('Sin carpetas elegidas')}</li>`;
+    return `<div class="pcsync-dev" data-dev="${esc(d.id)}"><div class="pcsync-head"><span class="pcsync-ico">${k[0]}</span>
+      <div class="pcsync-name"><b>${esc(d.name)}</b><span>${t(k[1])} · ${t('visto')} ${ago(d.seen)}${old ? ' ⚠️' : ''}</span></div>
+      <button class="icon-btn pcsync-forget" title="${t('Quitar de la lista')}" data-forget="${esc(d.id)}"><i data-i="close"></i></button></div>
+      <ul>${folders}</ul></div>`;
+  }).join('');
+}
+async function pcSyncDialog() {
   const link = `http://127.0.0.1:8099/vincular?server=${encodeURIComponent(location.origin)}&user=${encodeURIComponent(S.me.username)}`;
-  dialog(`<h3>${t('Sincronizar carpetas del PC')}</h3>
-    <p>${t('Elige carpetas de tu ordenador con Windows: todo lo que pongas o cambies en ellas se sube solo a DrivePanel, como con MEGA o Google Drive. Si borras algo en el PC, va a la papelera de DrivePanel.')}</p>
+  dialog(`<h3>${t('Sincronizar carpetas')}</h3>
+    <p>${t('Elige carpetas de tu PC, tablet o móvil: todo lo que pongas o cambies en ellas se sube solo a DrivePanel, como con MEGA o Google Drive. Si borras algo, va a la papelera de DrivePanel.')}</p>
+    <h4 class="pcsync-h">${t('Tus dispositivos')}</h4>
+    <div id="pcsyncDevs" class="pcsync-devs">…</div>
+    <h4 class="pcsync-h">${t('Añadir un PC con Windows')}</h4>
     <ol class="pcsync-steps">
       <li>${t('<b>Descarga DrivePanel para Windows</b> y ábrelo con doble clic. Se instala solo, sin preguntas. Si Windows avisa, pulsa «Más información» y luego «Ejecutar de todas formas».')}</li>
       <li>${t('Pulsa <b>«Vincular este PC»</b>: se abre con tu dirección y tu usuario ya puestos. Solo falta la contraseña.')}</li>
       <li>${t('Elige la carpeta del PC y listo. Se queda con un icono junto al reloj y arranca solo con Windows.')}</li>
     </ol>
+    ${window.DPAndroid && window.DPAndroid.openSync ? `<p><button class="btn primary" id="pcsyncApp">${ic('folder')} ${t('Elegir carpetas de este dispositivo')}</button></p>`
+      : `<p class="pcsync-android">${t('<b>Tablet o móvil Android:</b> en la app de DrivePanel (1.6.10 o más nueva), menú → «Sincronizar carpetas».')}</p>`}
     <label>${t('Dirección del servidor')}</label><div class="copy">${esc(location.origin)}</div>
     <div class="actions pcsync-actions"><button class="btn" data-close>${t('Cerrar')}</button>
       <a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${t('Vincular este PC')}</a>
       <a class="btn primary" href="/static/descargas/DrivePanel-Windows.exe" download>${t('Descargar para Windows')}</a></div>`);
+  const appBtn = $('#pcsyncApp'); if (appBtn) appBtn.onclick = () => { closeDialog(); window.DPAndroid.openSync(); };
+  const box = $('#pcsyncDevs');
+  const paint = async () => {
+    try { const r = await api('/api/sync/devices'); box.innerHTML = devicesHtml(r.devices); paintIcons(box); }
+    catch (e) { box.textContent = e.message; }
+  };
+  box.onclick = async e => {
+    const f = e.target.closest('[data-forget]'); if (!f) return;
+    if (!confirm(t('¿Quitar este dispositivo de la lista? No se borra ningún archivo. Si sigue sincronizando, volverá a salir.'))) return;
+    await api('/api/sync/devices/' + encodeURIComponent(f.dataset.forget), {method: 'DELETE'}); paint();
+  };
+  paint();
 }
 function webdavDialog() {
   const url = location.origin + '/dav/';
@@ -1295,6 +1326,28 @@ let statsTick = 0;
 setInterval(() => { statsTick++; if (!document.hidden && S.me && (S.view === 'panel' || statsTick % 2 === 0)) loadStats(); }, 5000);
 
 /* ---------- barra superior, menus y tema ---------- */
+/* ---------- Actualizar la página (como en Taller 3D Panel) ----------
+   Si la web o la app se quedan con una versión vieja guardada, esto borra lo guardado
+   (cachés y service workers, si los hubiera) y recarga con lo último del servidor. */
+function hardReload() {
+  toast(t('Actualizando…'), 1500);
+  try { sessionStorage.setItem('dp-recarga', '1'); } catch (e) {}
+  const go = () => { const u = new URL(location.href); u.searchParams.set('r', Date.now().toString(36)); location.replace(u.toString()); };
+  const w = [];
+  try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) w.push(navigator.serviceWorker.getRegistrations().then(l => Promise.all(l.map(x => x.unregister())))); } catch (e) {}
+  try { if (window.caches && caches.keys) w.push(caches.keys().then(k => Promise.all(k.map(n => caches.delete(n))))); } catch (e) {}
+  setTimeout(() => Promise.race([Promise.all(w), new Promise(ok => setTimeout(ok, 1500))]).catch(() => {}).then(go), 300);
+}
+$('#reloadPageBtn').onclick = hardReload;
+try {
+  if (sessionStorage.getItem('dp-recarga')) {
+    sessionStorage.removeItem('dp-recarga');
+    const u = new URL(location.href);
+    if (u.searchParams.has('r')) { u.searchParams.delete('r'); history.replaceState(history.state, '', u.toString()); }
+    setTimeout(() => { const v = S.me && S.me.version || ($('#sideVersion') && $('#sideVersion').textContent) || ''; toast(t('Página actualizada') + (v ? ' · DrivePanel ' + v : ''), 2500); }, 1500);
+  }
+} catch (e) {}
+
 $('#newBtn').onclick = () => $('#newMenu').classList.toggle('hidden');
 $('#newMenu').onclick = e => {
   const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return; $('#newMenu').classList.add('hidden'); closeSidebar();
@@ -1309,6 +1362,7 @@ $('#quickMenu').onclick = e => {
   if (['panel', 'recent', 'shared', 'trash'].includes(a)) go(a);
   if (a === 'webdav') webdavDialog(); if (a === 'pcsync') pcSyncDialog();
   if (a === 'reload') { load(); loadStats(); toast(t('Actualizado'), 1200); }
+  if (a === 'hardReload') hardReload();
 };
 $('#userBtn').onclick = () => { $('#quickMenu').classList.add('hidden'); $('#userMenu').classList.toggle('hidden'); if (!$('#userMenu').classList.contains('hidden')) paintMenuAccounts(); };
 $('#userMenu').onclick = async e => {
@@ -1352,6 +1406,8 @@ const profLine = p => [t(p.upload_parallel === 1 ? '{n} subida a la vez' : '{n} 
 async function renderSettings() {
   crumbs(); $('#emptyTrash').classList.add('hidden'); updateSel();
   const c = $('#content');
+  // al guardar un ajuste se vuelve a pintar la página: que no salte arriba del todo
+  const again = !!c.querySelector('.settings'), keepY = c.scrollTop, keepWin = window.scrollY;
   let A = null;
   if (S.me.is_admin) { try { A = await api('/api/admin/settings'); } catch (e) { toast(e.message); } }
   if (S.view !== 'settings') return;
@@ -1394,6 +1450,7 @@ async function renderSettings() {
   if (AL) h += alertsCard(AL);
   h += `</div>`;
   c.innerHTML = h;
+  if (again) { c.scrollTop = keepY; window.scrollTo(0, keepWin); }
   if (AL) bindAlertsCard(AL);
   $('#stPhBtn').onclick = photoDirsDialog;
   api('/api/photos/folders').then(r => { const el = $('#stPhDirs'); if (el) el.textContent = t('Ahora:') + ' ' + (r.dirs.length ? r.dirs.join(', ') : t('todas las carpetas')); }).catch(() => {});

@@ -1606,6 +1606,44 @@ def admin_delete(uid: int, files: int = 0, a=Depends(admin_user)):
     return {"ok": True, "archived": archived}
 
 
+# --- Sincronizar carpetas: dispositivos (programa de Windows y app de Android) -------------
+from . import syncdev  # noqa: E402
+
+
+@app.post("/api/sync/report")
+async def sync_report(request: Request):
+    u = db.session_user(request.cookies.get(COOKIE, ""))
+    if not u:
+        creds = syncdev.basic_auth(request.headers.get("authorization", ""))
+        if creds:
+            ip = client_ip(request)
+            if limits.login_blocked(ip, creds[0]):
+                raise HTTPException(429, "Demasiados intentos")
+            u = db.authenticate(*creds)
+            if not u:
+                limits.login_failed(ip, creds[0])
+    if not u:
+        raise HTTPException(401, "Inicia sesion")
+    try:
+        b = await request.json()
+    except Exception:
+        raise HTTPException(400, "Datos no validos")
+    if not isinstance(b, dict) or not syncdev.report(u["username"], b):
+        raise HTTPException(400, "Datos no validos")
+    return {"ok": True}
+
+
+@app.get("/api/sync/devices")
+def sync_devices(u=Depends(current_user)):
+    return {"devices": syncdev.devices(u["username"]), "now": int(time.time())}
+
+
+@app.delete("/api/sync/devices/{dev_id}")
+def sync_forget(dev_id: str, u=Depends(current_user)):
+    syncdev.forget(u["username"], dev_id)
+    return {"ok": True}
+
+
 # --- WebDAV y web -----------------------------------------------------------------
 from .webdav import dav_app  # noqa: E402
 app.mount("/dav", dav_app)

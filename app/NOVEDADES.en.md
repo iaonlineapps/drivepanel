@@ -2,6 +2,19 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.18
+- **Sync folders (like MEGA):** in the menu (your photo or «Actions») → «Sync folders». Choose
+  folders on your PC, tablet or phone and everything you add or change in them is uploaded to
+  DrivePanel automatically. If you delete something, it goes to the DrivePanel trash.
+- **On the PC:** new **DrivePanel for Windows** program, downloaded from that same window. It stays
+  as an icon next to the clock and starts with Windows.
+- **On a tablet or phone:** with the Android app 1.6.10 or newer.
+- **Your devices:** that window shows each PC, tablet or phone by name with the folders it syncs.
+  Each one saves into its own folder (for example «PC / Living room / Documents»).
+- **«Reload the page» button:** at the top, next to the theme button (↻), and first in «Actions».
+  If the web or the app gets stuck on an old version, it reloads with the latest from the server.
+- **Settings:** changing an admin setting no longer jumps to the top of the page.
+
 ## 1.0.17
 - **Sync PC folders (like MEGA):** new **DrivePanel for Windows** program. Download it from the
   menu (your photo or the lightning bolt) → «Sync PC folders», choose folders on your computer and

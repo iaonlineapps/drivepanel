@@ -11,20 +11,24 @@ import (
 	"os/signal"
 )
 
-func protect(s string) (string, error)   { return base64.StdEncoding.EncodeToString([]byte(s)), nil }
-func unprotect(s string) (string, error) { b, err := base64.StdEncoding.DecodeString(s); return string(b), err }
-func systemLang() string                 { return "es" }
+func protect(s string) (string, error) { return base64.StdEncoding.EncodeToString([]byte(s)), nil }
+func unprotect(s string) (string, error) {
+	b, err := base64.StdEncoding.DecodeString(s)
+	return string(b), err
+}
+func systemLang() string { return "es" }
 func pickFolder(lang string) (string, error) {
 	return os.Getenv("DP_TEST_PICK"), nil
 }
-func openURL(u string)    { fmt.Println("abrir:", u) }
-func openPath(p string)   { fmt.Println("abrir carpeta:", p) }
-func getAutostart() bool  { return false }
-func setAutostart(bool)   {}
-func isInstalled() bool   { return true }
-func uninstall(all bool)  { quit() }
-func updateTray()         {}
-func quit()               { os.Exit(0) }
+func openURL(u string)   { fmt.Println("abrir:", u) }
+func openPath(p string)  { fmt.Println("abrir carpeta:", p) }
+func getAutostart() bool { return false }
+func setAutostart(bool)  {}
+func isInstalled() bool  { return true }
+func uninstall(all bool) { quit() }
+func updateTray()        {}
+func deviceKind() string { return "desktop" }
+func quit()              { os.Exit(0) }
 
 func main() {
 	loadConfig()

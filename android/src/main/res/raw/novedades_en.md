@@ -1,5 +1,9 @@
 # What's new in the DrivePanel Android app
 
+## Version 1.6.10
+- **Sync folders (like MEGA):** choose folders on your tablet or phone and everything you add or change in them is uploaded to DrivePanel automatically. If you delete something, it goes to the DrivePanel trash. Find it in the web menu → «Sync folders», or with the Back button → «Sync folders».
+- Each device saves into its own folder (for example «Tablet / Galaxy Tab / Documents») and on the web you can see which folders each PC, tablet or phone is syncing.
+
 ## Version 1.6.9
 - Choose which phone folders are uploaded: in Photo backup → “Phone folders” you see the list of folders (Camera, WhatsApp Images, Screenshots…) with how many photos each one has. Untick the ones you don't want to upload. For example, if you untick Camera, photos are uploaded when you move them to another folder.
 

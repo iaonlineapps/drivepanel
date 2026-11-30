@@ -193,7 +193,11 @@ func handleAPI(w http.ResponseWriter, r *http.Request) {
 			fail(w, "pick")
 			return
 		}
-		writeJSON(w, map[string]string{"path": p, "name": filepath.Base(p)})
+		host, _ := os.Hostname()
+		if host == "" {
+			host = "Mi PC"
+		}
+		writeJSON(w, map[string]string{"path": p, "name": filepath.Base(p), "computer": host})
 
 	case "remote-dirs":
 		c := getConfig()
