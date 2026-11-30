@@ -5,6 +5,10 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.23
+
+- **Sincronizar desde el navegador:** ahora se ve lo que se está subiendo en el mismo panel que las subidas normales, con porcentaje, velocidad y gráfico.
+
 ## 1.0.22
 
 - **Sincronizar carpetas sin instalar nada:** en «Sincronizar carpetas», con Chrome o Edge en el ordenador, pulsa «Elegir carpeta de este ordenador». Todo lo nuevo o cambiado se sube solo mientras DrivePanel esté abierto (vale minimizado). Sin programas, así que el antivirus no tiene nada que bloquear.

@@ -1110,6 +1110,7 @@ function pump() {
                         uid: job.uid, offset: job.offset || 0, chunk: job.chunk});
       }
       active--; running.delete(job);
+      if (job.onDone) job.onDone(res);  // la sincronización de carpetas (websync.js) espera a saber cómo acabó
       if (UP.current === job.rel) UP.current = running.size ? [...running].pop().rel : '';
       updUpTitle(); pump();
       clearTimeout(refreshT); refreshT = setTimeout(() => { if (S.view === 'drive' || S.view === 'recent' || S.view === 'photos') load(); loadStats(); }, active ? 3000 : 300);

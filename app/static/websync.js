@@ -117,23 +117,6 @@ async function wsScan(dir, prefix, out) {
   }
   return out;
 }
-async function wsPut(remote, rel, file) {
-  const uid = 'ws' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), size = file.size;
-  let off = 0, tries = 0;
-  while (true) {
-    const end = Math.min(off + CHUNK, size);
-    const q = `path=${enc(remote)}&name=${enc(rel)}&uid=${uid}&offset=${off}&total=${size}&conflict=overwrite`;
-    let r, d = null;
-    try { r = await fetch('/api/upload?' + q, {method: 'PUT', body: file.slice(off, end), headers: {'X-Mtime': String(file.lastModified || '')}}); try { d = await r.json(); } catch (e) {} }
-    catch (e) { r = {status: 0}; }
-    if (r.status >= 200 && r.status < 300) { tries = 0; if (d?.done || end >= size) return; off = end; continue; }
-    if (r.status === 409 && /^offset:(\d+)/.test(d?.detail || '')) { off = +RegExp.$1; continue; }
-    if (r.status === 401) throw Object.assign(new Error(t('Sesión caducada')), {stop: true});
-    if (r.status === 507) throw Object.assign(new Error(t('Tu espacio en DrivePanel está lleno')), {stop: true});
-    if ([400, 403, 404, 413].includes(r.status) || ++tries >= 4) throw new Error(d?.detail || (r.status ? 'Error ' + r.status : t('Error de red')));
-    await new Promise(z => setTimeout(z, [3, 10, 30][tries - 1] * 1000));
-  }
-}
 async function wsTrash(paths) {
   for (let i = 0; i < paths.length; i += 50) {
     const part = paths.slice(i, i + 50);
@@ -164,12 +147,21 @@ async function wsPair(p) {
   todo = todo.filter(([rel, f]) => man[rel] !== sig(f));
   const gone = Object.keys(man).filter(rel => !cur.has(rel));
   st.files = cur.size; st.pending = todo.length; st.state = todo.length ? 'busy' : 'ok'; st.error = ''; wsPaint();
+  // se suben con el mismo panel que las subidas normales: porcentaje, velocidad y gráfico
   let n = 0;
-  for (const [rel, f] of todo) {
-    st.current = rel; wsPaint();
-    try { await wsPut(p.remote, rel, f); man[rel] = sig(f); st.uploaded = (st.uploaded || 0) + 1; }
-    catch (e) { st.error = rel + ': ' + e.message; if (e.stop) { st.state = 'error'; break; } }
-    st.pending--; if (++n % 20 === 0) await wsSet('man:' + p.id, man).catch(() => {});
+  if (todo.length) {
+    const saveSome = () => { if (++n % 20 === 0) wsSet('man:' + p.id, man).catch(() => {}); };
+    const waits = todo.map(([rel, f]) => new Promise(done => {
+      queue.push({file: f, rel, base: p.remote, conflict: 'overwrite', uid: null, offset: 0, onDone: res => {
+        if (res.ok) { man[rel] = sig(f); st.uploaded = (st.uploaded || 0) + 1; }
+        else st.error = rel + ': ' + res.error;
+        st.pending--; saveSome(); wsPaint(); done();
+      }});
+      UP.total++; UP.bytesTotal += f.size;
+    }));
+    $('#uploads').classList.remove('hidden', 'min'); updUpTitle(); pump();
+    toast(t('Sincronizando «{name}»: {n} archivos para subir', {name: p.name, n: todo.length}));
+    await Promise.all(waits);
   }
   st.current = '';
   if (gone.length) {

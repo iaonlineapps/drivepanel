@@ -2,6 +2,10 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.23
+
+- **Sync from the browser:** you can now see what is uploading in the same panel as normal uploads, with percentage, speed and graph.
+
 ## 1.0.22
 
 - **Sync folders without installing anything:** in "Sync folders", with Chrome or Edge on the computer, press "Choose a folder on this computer". Anything new or changed uploads by itself while DrivePanel is open (minimised is fine). No program, so the antivirus has nothing to block.
