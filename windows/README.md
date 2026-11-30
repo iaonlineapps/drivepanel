@@ -12,13 +12,13 @@ o Google Drive: todo lo que pongas o cambies en esas carpetas se sube solo a «M
 
 ## Cómo se usa
 1. En DrivePanel: menú → **Sincronizar carpetas del PC** → **Descargar para Windows**.
-2. Abre `DrivePanel-Windows.exe` con doble clic. Se instala solo en
+2. Abre `DrivePanel-Windows-Instalador.exe` y pulsa «Instalar». Se instala en
    `%LOCALAPPDATA%\Programs\DrivePanel` (sin permisos de administrador) y crea los accesos directos.
    Si Windows avisa, pulsa «Más información» → «Ejecutar de todas formas».
 3. Pulsa **Vincular este PC** en la web, escribe tu contraseña y elige la carpeta.
 
-Para actualizarlo, descarga la versión nueva y ábrela: sustituye a la anterior sin perder los ajustes.
+Para actualizarlo, descarga el instalador nuevo y ábrelo: sustituye a la versión anterior sin perder los ajustes.
 Para quitarlo: en sus ajustes → «Desinstalar», o en Configuración de Windows → Aplicaciones.
 
 ## Compilar
-Con Go 1.26 o más nuevo: `./build.sh`. Deja el `.exe` en `app/static/descargas/`.
+Con Go 1.26 o más nuevo y NSIS (`sudo apt install nsis`): `./build.sh`. Deja el instalador en `app/static/descargas/`.

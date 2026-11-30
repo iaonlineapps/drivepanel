@@ -8,11 +8,10 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 	"unsafe"
 
@@ -24,19 +23,8 @@ import (
 const (
 	appName  = "DrivePanel para Windows"
 	runKey   = `Software\Microsoft\Windows\CurrentVersion\Run`
-	uninKey  = `Software\Microsoft\Windows\CurrentVersion\Uninstall\DrivePanelWindows`
 	runValue = "DrivePanelWindows"
-	exeName  = "DrivePanelWindows.exe"
 )
-
-func installDir() string {
-	base := os.Getenv("LOCALAPPDATA")
-	return filepath.Join(base, "Programs", "DrivePanel")
-}
-
-func iconPath() string { return filepath.Join(installDir(), "DrivePanel.ico") }
-
-func installedExe() string { return filepath.Join(installDir(), exeName) }
 
 func selfExe() string {
 	p, _ := os.Executable()
@@ -45,8 +33,6 @@ func selfExe() string {
 	}
 	return p
 }
-
-func isInstalled() bool { return strings.EqualFold(selfExe(), installedExe()) }
 
 // ---- contraseña cifrada con la cuenta de Windows (DPAPI) ----
 
@@ -107,37 +93,54 @@ func deviceKind() string {
 
 // ---- ventanas y programas ----
 
-func hidden(cmd *exec.Cmd) *exec.Cmd {
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
-	return cmd
-}
-
-func powershell(script string, env ...string) ([]byte, error) {
-	cmd := hidden(exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-Command", script))
-	cmd.Env = append(os.Environ(), env...)
-	return cmd.Output()
-}
-
+// pickFolder abre la ventana de Windows para elegir una carpeta (sin PowerShell ni nada externo).
 func pickFolder(lang string) (string, error) {
-	desc := "Elige la carpeta del PC que quieres sincronizar con DrivePanel"
+	title := "Elige la carpeta del PC que quieres sincronizar con DrivePanel"
 	if lang == "en" {
-		desc = "Choose the PC folder you want to sync with DrivePanel"
+		title = "Choose the PC folder you want to sync with DrivePanel"
 	}
-	script := `Add-Type -AssemblyName System.Windows.Forms
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$f = New-Object System.Windows.Forms.Form
-$f.TopMost = $true
-$d = New-Object System.Windows.Forms.FolderBrowserDialog
-$d.Description = $env:DP_DESC
-$d.ShowNewFolderButton = $true
-$d.RootFolder = [System.Environment+SpecialFolder]::MyComputer
-$d.SelectedPath = [Environment]::GetFolderPath('MyDocuments')
-if ($d.ShowDialog($f) -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }`
-	out, err := powershell(script, "DP_DESC="+desc)
-	if err != nil {
-		return "", err
+	type result struct {
+		path string
+		err  error
 	}
-	return strings.TrimSpace(strings.TrimPrefix(string(out), "\ufeff")), nil
+	ch := make(chan result, 1)
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		ole32 := windows.NewLazySystemDLL("ole32.dll")
+		shell32 := windows.NewLazySystemDLL("shell32.dll")
+		user32 := windows.NewLazySystemDLL("user32.dll")
+		ole32.NewProc("CoInitializeEx").Call(0, 2) // COINIT_APARTMENTTHREADED
+		defer ole32.NewProc("CoUninitialize").Call()
+		owner, _, _ := user32.NewProc("GetForegroundWindow").Call()
+		t, _ := windows.UTF16PtrFromString(title)
+		var name [windows.MAX_PATH]uint16
+		bi := struct {
+			Owner       uintptr
+			Root        uintptr
+			DisplayName *uint16
+			Title       *uint16
+			Flags       uint32
+			Fn          uintptr
+			LParam      uintptr
+			Image       int32
+		}{Owner: owner, DisplayName: &name[0], Title: t, Flags: 0x0001 | 0x0040 | 0x0010} // solo carpetas, estilo nuevo, con cuadro de texto
+		pidl, _, _ := shell32.NewProc("SHBrowseForFolderW").Call(uintptr(unsafe.Pointer(&bi)))
+		if pidl == 0 {
+			ch <- result{"", nil} // cancelado
+			return
+		}
+		defer ole32.NewProc("CoTaskMemFree").Call(pidl)
+		var buf [32768]uint16
+		r, _, _ := shell32.NewProc("SHGetPathFromIDListEx").Call(pidl, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), 0)
+		if r == 0 {
+			ch <- result{"", errors.New("path")}
+			return
+		}
+		ch <- result{windows.UTF16ToString(buf[:]), nil}
+	}()
+	res := <-ch
+	return res.path, res.err
 }
 
 func shellOpen(target string) {
@@ -185,122 +188,26 @@ func setAutostart(on bool) {
 	}
 }
 
-// ---- instalar / desinstalar ----
+// ---- desinstalar ----
+// El instalador (hecho con NSIS) pone el programa, los accesos directos y el desinstalador.
+// Desde los ajustes, «Desinstalar» abre ese desinstalador.
 
-func shortcutPaths() []string {
-	return []string{
-		filepath.Join(os.Getenv("APPDATA"), `Microsoft\Windows\Start Menu\Programs`, "DrivePanel.lnk"),
-		filepath.Join(os.Getenv("USERPROFILE"), "Desktop", "DrivePanel.lnk"),
-	}
-}
+func uninstaller() string { return filepath.Join(filepath.Dir(selfExe()), "Desinstalar.exe") }
 
-func makeShortcuts(exe string) {
-	script := `$s = New-Object -ComObject WScript.Shell
-foreach ($p in @($env:DP_L1, $env:DP_L2)) {
-  $dir = Split-Path $p
-  if (Test-Path $dir) { $l = $s.CreateShortcut($p); $l.TargetPath = $env:DP_EXE; $l.WorkingDirectory = Split-Path $env:DP_EXE; $l.Description = $env:DP_DESC; $l.IconLocation = $env:DP_ICO + ',0'; $l.Save() }
-}`
-	sp := shortcutPaths()
-	desk := filepath.Join(os.Getenv("USERPROFILE"), "Desktop")
-	// si el escritorio está en OneDrive, usar ese
-	if p, err := windows.KnownFolderPath(windows.FOLDERID_Desktop, 0); err == nil {
-		desk = p
-	}
-	sp[1] = filepath.Join(desk, "DrivePanel.lnk")
-	powershell(script, "DP_L1="+sp[0], "DP_L2="+sp[1], "DP_EXE="+exe, "DP_ICO="+iconPath(), "DP_DESC=Sincronizar carpetas del PC con DrivePanel")
-}
-
-func registerUninstall(exe string) {
-	k, _, err := registry.CreateKey(registry.CURRENT_USER, uninKey, registry.SET_VALUE)
-	if err != nil {
-		return
-	}
-	defer k.Close()
-	k.SetStringValue("DisplayName", appName)
-	k.SetStringValue("DisplayVersion", Version)
-	k.SetStringValue("Publisher", "IA Online Apps")
-	k.SetStringValue("DisplayIcon", iconPath())
-	k.SetStringValue("InstallLocation", filepath.Dir(exe))
-	k.SetStringValue("UninstallString", `"`+exe+`" --uninstall`)
-	k.SetDWordValue("NoModify", 1)
-	k.SetDWordValue("NoRepair", 1)
-	if fi, err := os.Stat(exe); err == nil {
-		k.SetDWordValue("EstimatedSize", uint32(fi.Size()/1024))
-	}
-}
-
-func copyFile(src, dst string) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	tmp := dst + ".new"
-	out, err := os.Create(tmp)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		os.Remove(tmp)
-		return err
-	}
-	out.Close()
-	os.Remove(dst)
-	return os.Rename(tmp, dst)
-}
-
-// installSelf copia el programa a %LOCALAPPDATA%\Programs\DrivePanel, crea los accesos
-// directos y lo pone a arrancar con Windows. Devuelve true si ha lanzado la copia instalada.
-func installSelf() bool {
-	if isInstalled() {
-		return false
-	}
-	os.MkdirAll(installDir(), 0o755)
-	dst := installedExe()
-	var err error
-	for i := 0; i < 20; i++ { // la versión vieja puede tardar un poco en cerrarse
-		if err = copyFile(selfExe(), dst); err == nil {
-			break
-		}
-		time.Sleep(500 * time.Millisecond)
-	}
-	if err != nil {
-		return false
-	}
-	os.WriteFile(iconPath(), iconICO, 0o644)
-	makeShortcuts(dst)
-	registerUninstall(dst)
-	k, _, kerr := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
-	if kerr == nil {
-		k.SetStringValue(runValue, `"`+dst+`" --background`)
-		k.Close()
-	}
-	cmd := exec.Command(dst, "--installed")
-	if cmd.Start() == nil {
-		return true
-	}
-	return false
+func isInstalled() bool {
+	_, err := os.Stat(uninstaller())
+	return err == nil
 }
 
 func uninstall(all bool) {
-	if k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.SET_VALUE); err == nil {
-		k.DeleteValue(runValue)
-		k.Close()
-	}
-	registry.DeleteKey(registry.CURRENT_USER, uninKey)
-	for _, p := range shortcutPaths() {
-		os.Remove(p)
-	}
-	if p, err := windows.KnownFolderPath(windows.FOLDERID_Desktop, 0); err == nil {
-		os.Remove(filepath.Join(p, "DrivePanel.lnk"))
-	}
 	if all {
 		os.RemoveAll(dataDir())
 	}
-	// el .exe no se puede borrar a sí mismo mientras funciona: lo borra cmd un momento después
-	exe := installedExe()
-	hidden(exec.Command("cmd.exe", "/c", "ping 127.0.0.1 -n 3 > nul & del /f /q \""+exe+"\" \""+iconPath()+"\" & rmdir \""+installDir()+"\"")).Start()
+	if isInstalled() {
+		shellOpen(uninstaller())
+	} else {
+		setAutostart(false)
+	}
 	quit()
 }
 
@@ -472,21 +379,14 @@ func main() {
 	args := strings.Join(os.Args[1:], " ")
 	background := strings.Contains(args, "--background")
 
-	if strings.Contains(args, "--uninstall") {
-		loadConfig()
-		if !messageBox(L("¿Quitar DrivePanel para Windows de este PC?\n\nTus archivos no se tocan: ni los del PC ni los que ya están en DrivePanel.",
-			"Remove DrivePanel for Windows from this PC?\n\nYour files are not touched: neither those on the PC nor those already in DrivePanel."), true) {
-			return
-		}
+	if strings.Contains(args, "--quit") { // lo usa el instalador para cerrar la versión vieja
 		askOtherToQuit()
-		waitLock()
-		uninstall(true)
 		return
 	}
 
 	if !lockInstance() {
-		// ya hay uno funcionando: si este es más nuevo, lo sustituye; si no, abre sus ajustes
-		if !isInstalled() && otherVersion() != Version {
+		// ya hay uno funcionando: si este es otra versión, lo sustituye; si no, abre sus ajustes
+		if otherVersion() != Version {
 			askOtherToQuit()
 			if !waitLock() {
 				return
@@ -497,14 +397,6 @@ func main() {
 			}
 			return
 		}
-	}
-
-	if !isInstalled() {
-		windows.CloseHandle(mutex)
-		if installSelf() {
-			return
-		}
-		lockInstance() // no se pudo instalar: funciona desde donde está
 	}
 
 	loadConfig()

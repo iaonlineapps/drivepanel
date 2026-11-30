@@ -2,6 +2,12 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.19
+- **DrivePanel for Windows with a normal installer:** you now download an installer
+  («DrivePanel-Windows-Instalador.exe») that puts it on the PC, creates the shortcuts and can be
+  removed from Windows Settings → Apps. The program no longer uses PowerShell or copies itself,
+  which is what made some antivirus programs (like Bitdefender) mistake it for a virus.
+
 ## 1.0.18
 - **Sync folders (like MEGA):** in the menu (your photo or «Actions») → «Sync folders». Choose
   folders on your PC, tablet or phone and everything you add or change in them is uploaded to

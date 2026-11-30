@@ -390,7 +390,7 @@ Como MEGA o Google Drive: eliges carpetas de tu ordenador con Windows 10 u 11 y 
 o cambies en ellas se sube solo a DrivePanel. Si borras algo en el PC, va a la papelera de DrivePanel.
 
 1. En DrivePanel: menú (tu foto o «Acciones») → **Sincronizar carpetas** → **Descargar para Windows**.
-2. Abre `DrivePanel-Windows.exe` con doble clic: se instala solo, sin permisos de administrador.
+2. Abre `DrivePanel-Windows-Instalador.exe` y pulsa «Instalar» (no pide permisos de administrador).
    Si Windows avisa, pulsa «Más información» → «Ejecutar de todas formas».
 3. Pulsa **Vincular este PC** en la web, escribe tu contraseña y elige la carpeta.
 
