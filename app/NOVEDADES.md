@@ -5,6 +5,12 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.27
+
+- **Ordenar y agrupar archivos:** nuevo botón arriba a la derecha, junto a cuadrícula y lista. Ordena por nombre, más nuevos, más antiguos, subidos hace poco o tamaño.
+- Agrupa por día (Hoy, Ayer…), por mes, por año o por tipo (fotos, vídeos, documentos…), con cuántos hay en cada grupo.
+- Funciona en Mi unidad, Recientes, Compartido, Papelera y en las búsquedas, y se queda guardado para la próxima vez.
+
 ## 1.0.26
 
 - **Programa para Windows 1.0.6, mucho más rápido:** si el PC está en la misma red que tu servidor (Raspberry Pi, mini PC…), lo encuentra solo y sube directo por la red de casa, a toda la velocidad de tu red. Fuera de casa vuelve solo a subir por internet.

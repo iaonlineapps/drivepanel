@@ -64,6 +64,7 @@ const P = {
   info:'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z',
   storage:'M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z',
   personAdd:'M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+  sort:'M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z',
   cloudUp:'M19.35 10.04A7.49 7.49 0 0012 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 000 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z',
 };
 P.text = P.doc; P.slides = P.sheet;
@@ -328,6 +329,7 @@ function route() {
   $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
   const noMode = ['panel', 'settings', 'users'].includes(view);
   $('#gridBtn').classList.toggle('hidden', noMode); $('#listBtn').classList.toggle('hidden', noMode);
+  $('#sortBtn').classList.toggle('hidden', noMode || view === 'photos'); $('#sortMenu').classList.add('hidden');
   closeSidebar(); load();
 }
 
@@ -413,6 +415,8 @@ function render() {
   const phv = S.view === 'photos' && !S.q;
   if (phv) html += photosBar();
   if (!S.items.length) { c.innerHTML = html + `<div class="empty">${ic(S.view === 'trash' ? 'trash' : S.view === 'photos' ? 'photo' : 'drive')}${emptyMsg()}</div>`; bindShareRows(c); phv && bindPhotosBar(c); updateSel(); return; }
+  if (!phv) sortItems();
+  $('#sortBtn').classList.toggle('on', !phv && (SO.sort !== 'name' || SO.group !== 'none'));
   if (phv) html += photosHtml() + (S.items.length < (S.phMeta?.total || 0) ? `<div id="phMore" class="ph-more">${t('Cargando más…')}</div>` : '');
   else if (S.mode === 'list') html += listHtml();
   else html += gridHtml();
@@ -453,20 +457,108 @@ function gridHtml() {
   let h = '';
   if (folders.length) h += `<div class="sec-title">${t('Carpetas')}</div><div class="folders">` + folders.map(it =>
     `<div class="item" data-k="${esc(keyOf(it))}" draggable="${S.view === 'drive'}"><div class="folder-card" title="${esc(it.name)}">${ic('folder', 'ic-folder')}<span class="ell">${esc(it.name)}</span><button class="icon-btn more">${svg('more')}</button></div></div>`).join('') + `</div>`;
-  if (files.length) h += `<div class="sec-title">${t('Archivos')}</div><div class="grid">` + files.map(it =>
+  groupsOf(files).forEach(g => { h += `<div class="sec-title">${g.label}</div><div class="grid">` + g.items.map(it =>
     `<div class="item file-card" data-k="${esc(keyOf(it))}" draggable="${S.view === 'drive'}" title="${esc(it.name)}\n${fmtSize(it.size)} · ${sub(it)}">
       <div class="thumb">${thumbHtml(it)}${it.kind === 'video' ? '' : ''}</div>
-      <div class="fname">${ic(it.kind, 'ic-' + it.kind)}<span class="ell">${esc(it.name)}</span><button class="icon-btn more">${svg('more')}</button></div></div>`).join('') + `</div>`;
+      <div class="fname">${ic(it.kind, 'ic-' + it.kind)}<span class="ell">${esc(it.name)}</span><button class="icon-btn more">${svg('more')}</button></div></div>`).join('') + `</div>`; });
   return h;
 }
 function listHtml() {
   const col = t(S.view === 'trash' ? 'Eliminado' : S.view === 'shared' && !S.share ? 'Propietario' : 'Modificado');
   return `<div class="tablewrap"><table class="list"><thead><tr><th>${t('Nombre')}</th><th class="c-m hide-sm">${col}</th><th class="c-m">${t('Tamaño')}</th><th></th></tr></thead><tbody>` +
-    S.items.map(it => `<tr class="item row" data-k="${esc(keyOf(it))}" draggable="${S.view === 'drive'}">
+    listGroups().map(g => (g.label ? `<tr class="grp-row"><td colspan="4">${g.label}</td></tr>` : '') + g.items.map(it => `<tr class="item row" data-k="${esc(keyOf(it))}" draggable="${S.view === 'drive'}">
       <td class="nc"><div class="n">${ic(it.dir ? 'folder' : it.kind, 'ic-' + (it.dir ? 'folder' : it.kind))}<span class="ell" title="${esc(it.path || it.name)}">${esc(it.name)}</span></div></td>
       <td class="c-m hide-sm">${it.share_id ? esc(it.owner) : fmtDate(it.mtime)}</td><td class="c-m">${it.dir ? '—' : fmtSize(it.size)}</td>
-      <td style="width:40px"><button class="icon-btn more">${svg('more')}</button></td></tr>`).join('') + `</tbody></table></div>`;
+      <td style="width:40px"><button class="icon-btn more">${svg('more')}</button></td></tr>`).join('')).join('') + `</tbody></table></div>`;
 }
+/* ---------- Ordenar y agrupar (Mi unidad, Recientes, Compartido, Papelera y búsquedas) ----------
+   Se guarda en el navegador (dp-sort, dp-group). Las carpetas van siempre primero.
+   «Subidos hace poco» usa la fecha en que llegó el archivo a DrivePanel (ctime); el resto,
+   la fecha del archivo (la de la foto o la de su última modificación, que la subida conserva). */
+const SORTS = [['name', 'Nombre (A-Z)'], ['name-desc', 'Nombre (Z-A)'], ['new', 'Más nuevos primero'], ['old', 'Más antiguos primero'],
+  ['up', 'Subidos hace poco'], ['big', 'Más grandes primero'], ['small', 'Más pequeños primero']];
+const GROUPS = [['none', 'Sin agrupar'], ['day', 'Por día'], ['month', 'Por mes'], ['year', 'Por año'], ['kind', 'Por tipo']];
+const KINDS = [['image', 'Fotos'], ['video', 'Vídeos'], ['audio', 'Audio'], ['pdf', 'PDF'], ['doc', 'Documentos'], ['sheet', 'Hojas de cálculo'],
+  ['slides', 'Presentaciones'], ['text', 'Texto'], ['archive', 'Comprimidos'], ['file', 'Otros']];
+const SO = (() => { const g = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const so = g('dp-sort'), gr = g('dp-group');
+  return {sort: SORTS.some(x => x[0] === so) ? so : 'name', group: GROUPS.some(x => x[0] === gr) ? gr : 'none'}; })();
+const itDate = it => (SO.sort === 'up' ? it.ctime : it.mtime) || it.mtime || it.ctime || 0;
+const collator = new Intl.Collator(LOCALE, {numeric: true, sensitivity: 'base'});
+function groupKey(it) {
+  if (SO.group === 'kind') { const i = KINDS.findIndex(k => k[0] === it.kind); return i < 0 ? KINDS.length - 1 : i; }
+  const d = new Date(itDate(it) * 1000);
+  if (SO.group === 'year') return d.getFullYear();
+  if (SO.group === 'month') return d.getFullYear() * 100 + d.getMonth();
+  return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate();
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function groupLabel(it) {
+  if (SO.group === 'kind') { const k = KINDS.find(x => x[0] === it.kind) || KINDS[KINDS.length - 1]; return t(k[1]); }
+  const d = new Date(itDate(it) * 1000);
+  if (SO.group === 'year') return String(d.getFullYear());
+  if (SO.group === 'month') return cap(d.toLocaleDateString(LOCALE, {month: 'long', year: 'numeric'}));
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), diff = Math.round((day(new Date()) - day(d)) / 86400000);
+  if (diff === 0) return t('Hoy');
+  if (diff === 1) return t('Ayer');
+  return cap(d.toLocaleDateString(LOCALE, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}));
+}
+function cmpItems(a, b) {
+  const n = () => collator.compare(a.name, b.name);
+  switch (SO.sort) {
+    case 'name-desc': return -n();
+    case 'new': case 'up': return itDate(b) - itDate(a) || n();
+    case 'old': return itDate(a) - itDate(b) || n();
+    case 'big': return (b.size || 0) - (a.size || 0) || n();
+    case 'small': return (a.size || 0) - (b.size || 0) || n();
+    default: return n();
+  }
+}
+// ordena S.items como se ven (asi el visor y la seleccion con Mayús siguen el mismo orden)
+function sortItems() {
+  const grp = SO.group !== 'none', asc = SO.group === 'kind' || SO.sort === 'old';
+  S.items.sort((a, b) => {
+    if (a.dir !== b.dir) return a.dir ? -1 : 1;
+    if (grp && !a.dir) { const ka = groupKey(a), kb = groupKey(b); if (ka !== kb) return asc ? ka - kb : kb - ka; }
+    return cmpItems(a, b);
+  });
+}
+// archivos en grupos (ya ordenados); sin agrupar, un solo grupo «Archivos»
+function groupsOf(files) {
+  if (SO.group === 'none') return files.length ? [{label: t('Archivos'), items: files}] : [];
+  const out = [];
+  files.forEach(it => { const k = groupKey(it), last = out[out.length - 1]; if (last && last.k === k) last.items.push(it); else out.push({k, label: groupLabel(it), items: [it]}); });
+  out.forEach(g => g.label = `${esc(g.label)} <span class="grp-n">${fmtNum(g.items.length)}</span>`);
+  return out;
+}
+function listGroups() {
+  const folders = S.items.filter(i => i.dir), files = S.items.filter(i => !i.dir);
+  if (SO.group === 'none') return [{label: '', items: S.items}];
+  return [...(folders.length ? [{label: t('Carpetas'), items: folders}] : []), ...groupsOf(files)];
+}
+function paintSortMenu() {
+  const row = (k, v, cur, kind) => `<button data-${kind}="${k}" class="${k === cur ? 'on' : ''}">${k === cur ? ic('check') : '<i></i>'}${t(v)}</button>`;
+  $('#sortMenu').innerHTML = `<div class="menu-label">${t('Ordenar por')}</div>` + SORTS.map(([k, v]) => row(k, v, SO.sort, 'sort')).join('')
+    + `<hr><div class="menu-label">${t('Agrupar')}</div>` + GROUPS.map(([k, v]) => row(k, v, SO.group, 'group')).join('');
+}
+$('#sortBtn').onclick = e => {
+  e.stopPropagation();
+  const m = $('#sortMenu');
+  if (!m.classList.contains('hidden')) return m.classList.add('hidden');
+  paintSortMenu(); m.classList.remove('hidden');
+  const r = $('#sortBtn').getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+  m.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - h - 8)) + 'px';
+};
+$('#sortMenu').onclick = e => {
+  e.stopPropagation();
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.sort) SO.sort = b.dataset.sort; if (b.dataset.group) SO.group = b.dataset.group;
+  try { localStorage.setItem('dp-sort', SO.sort); localStorage.setItem('dp-group', SO.group); } catch (err) {}
+  paintSortMenu(); render();
+};
+document.addEventListener('click', e => { if (!e.target.closest('#sortMenu')) $('#sortMenu').classList.add('hidden'); });
+
 /* ---------- Fotos: solo de las carpetas elegidas, por fecha o por álbumes, y por páginas ---------- */
 const PH_PAGE = 200;
 S.phMode = (() => { try { return localStorage.getItem('dp-phmode') === 'albums' ? 'albums' : 'date'; } catch (e) { return 'date'; } })();
