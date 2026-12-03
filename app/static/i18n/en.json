@@ -765,5 +765,22 @@
  "Sincronizado": "Synced",
  "La carpeta «{p}» no está en la cuenta «{u}».": "The folder \"{p}\" is not in the \"{u}\" account.",
  "Puede que todavía no se haya subido nada a ella, o que el programa use otro usuario: entra con ese usuario.": "Maybe nothing has been uploaded to it yet, or the program uses another user: sign in with that user.",
- "Ir a Mi unidad": "Go to My Drive"
+ "Ir a Mi unidad": "Go to My Drive",
+ "Ordenar y agrupar": "Sort and group",
+ "Ordenar por": "Sort by",
+ "Agrupar": "Group",
+ "Nombre (A-Z)": "Name (A-Z)",
+ "Nombre (Z-A)": "Name (Z-A)",
+ "Más nuevos primero": "Newest first",
+ "Más antiguos primero": "Oldest first",
+ "Subidos hace poco": "Recently uploaded",
+ "Más grandes primero": "Largest first",
+ "Más pequeños primero": "Smallest first",
+ "Sin agrupar": "No grouping",
+ "Por día": "By day",
+ "Por mes": "By month",
+ "Por año": "By year",
+ "Por tipo": "By type",
+ "PDF": "PDF",
+ "Ayer": "Yesterday"
 }

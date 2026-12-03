@@ -2,6 +2,12 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.27
+
+- **Sort and group files:** new button at the top right, next to grid and list. Sort by name, newest, oldest, recently uploaded or size.
+- Group by day (Today, Yesterday…), by month, by year or by type (photos, videos, documents…), showing how many are in each group.
+- It works in My Drive, Recent, Shared, Trash and in searches, and it is remembered for next time.
+
 ## 1.0.26
 
 - **Windows program 1.0.6, much faster:** if the PC is on the same network as your server (Raspberry Pi, mini PC…), it finds it by itself and uploads directly over the home network, at your network's full speed. Away from home it goes back to uploading over the internet on its own.

@@ -84,7 +84,7 @@ def entry(p: Path, root: Path, st=None) -> dict:
     is_dir = p.is_dir()
     rel = p.relative_to(root).as_posix()
     return {"name": p.name, "path": rel, "dir": is_dir, "size": 0 if is_dir else st.st_size,
-            "mtime": st.st_mtime, "kind": kind(p.name, is_dir)}
+            "mtime": st.st_mtime, "ctime": st.st_ctime, "kind": kind(p.name, is_dir)}
 
 
 def walk_files(root: Path, limit_dirs=200000):
@@ -170,7 +170,8 @@ def changed(username: str):
 
 
 def tree(username: str) -> list[tuple]:
-    """Lista de (ruta_relativa, nombre, es_carpeta, tamano, mtime) de todo lo visible."""
+    """Lista de (ruta_relativa, nombre, es_carpeta, tamano, mtime, ctime) de todo lo visible.
+    ctime = cuando llego el archivo al disco (la subida conserva la fecha original en mtime)."""
     with _tree_lock:
         hit = _tree.get(username)
         if hit and hit[0] > time.time():
@@ -194,7 +195,7 @@ def tree(username: str) -> list[tuple]:
                     if isdir:
                         stack.append(e.path)
                     out.append((e.path[base:].replace(os.sep, "/"), e.name, isdir,
-                                0 if isdir else st.st_size, st.st_mtime))
+                                0 if isdir else st.st_size, st.st_mtime, st.st_ctime))
         except OSError:
             continue
     with _tree_lock:
@@ -203,8 +204,8 @@ def tree(username: str) -> list[tuple]:
 
 
 def tree_entry(t: tuple) -> dict:
-    rel, name, isdir, size, mtime = t
-    return {"name": name, "path": rel, "dir": isdir, "size": size, "mtime": mtime, "kind": kind(name, isdir)}
+    rel, name, isdir, size, mtime, ctime = t
+    return {"name": name, "path": rel, "dir": isdir, "size": size, "mtime": mtime, "ctime": ctime, "kind": kind(name, isdir)}
 
 
 # --- miniaturas --------------------------------------------------------------

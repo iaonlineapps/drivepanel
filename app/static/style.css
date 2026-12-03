@@ -586,3 +586,11 @@ input.secret{-webkit-text-security:disc;text-security:disc}
 .ws-chip.busy{border-color:var(--accent);color:var(--accent)}
 .ws-chip.warn{border-color:var(--danger);color:var(--danger)}
 @media (max-width:700px){.ws-chip-t{display:none}.ws-chip{padding:0 10px}}
+
+/* ordenar y agrupar */
+.sort-menu{max-height:calc(100vh - 16px);overflow:auto}
+.sort-menu button{gap:10px;padding:8px 18px}
+.sort-menu button i{width:20px;height:20px;flex:none;display:inline-flex}
+.sort-menu button.on{color:var(--accent);font-weight:500}
+.grp-n{font-weight:400;color:var(--muted);margin-left:6px;font-size:13px}
+.list .grp-row td{font-size:14px;font-weight:500;padding:18px 8px 8px;border-bottom:1px solid var(--line);background:none}
