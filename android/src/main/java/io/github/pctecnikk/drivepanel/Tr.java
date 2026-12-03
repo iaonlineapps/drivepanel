@@ -253,6 +253,12 @@ final class Tr {
         e("En pausa: pulsa Reanudar para seguir copiando", "Paused: tap Resume to continue copying");
         e("Reanudando…", "Resuming…");
         e("Cancelada: las fotos que faltaban no se copian; las nuevas, sí", "Cancelled: the remaining photos won't be copied; new ones will");
+        e("Cuenta de DrivePanel", "DrivePanel account");
+        e("Las fotos y las carpetas sincronizadas de este móvil se suben solo a la cuenta «{owner}», aunque cambies de usuario en la app.",
+          "Photos and synced folders from this phone are only uploaded to the account “{owner}”, even if you switch user in the app.");
+        e("Ahora tienes abierta la cuenta «{web}».", "The account open right now is “{web}”.");
+        e("Copiar a «{web}»", "Back up to “{web}”");
+        e("Ahora se copia a la cuenta «{web}»", "Now backing up to the account “{web}”");
         e("Abre DrivePanel y entra con tu usuario para que pueda copiar", "Open DrivePanel and sign in so the backup can run");
         e("Todo copiado", "Everything copied");
         e(" fotos y vídeos…", " photos and videos…");

@@ -1,5 +1,9 @@
 # What's new in the DrivePanel Android app
 
+## Version 1.6.11
+- **Photo backup belongs to one account:** photos and synced folders are only uploaded to the account that turned the backup on. If you switch user in the app (for example, to admin), they are no longer backed up there too.
+- In Photo backup → “DrivePanel account” you can see which account it backs up to and switch it to the one you have open.
+
 ## Version 1.6.10
 - **Sync folders (like MEGA):** choose folders on your tablet or phone and everything you add or change in them is uploaded to DrivePanel automatically. If you delete something, it goes to the DrivePanel trash. Find it in the web menu → «Sync folders», or with the Back button → «Sync folders».
 - Each device saves into its own folder (for example «Tablet / Galaxy Tab / Documents») and on the web you can see which folders each PC, tablet or phone is syncing.

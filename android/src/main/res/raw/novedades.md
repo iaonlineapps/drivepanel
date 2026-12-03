@@ -2,6 +2,10 @@
 
 <!-- La versión más nueva va arriba. Numeración de poco en poco: 1.6.1, 1.6.2, 1.6.3... (la etiqueta en GitHub es android-v1.6.1). -->
 
+## Versión 1.6.11
+- **La copia de fotos es de una sola cuenta:** las fotos y las carpetas sincronizadas se suben solo a la cuenta que activó la copia. Si cambias de usuario en la app (por ejemplo, a admin), ya no se copian también ahí.
+- En Copia de fotos → «Cuenta de DrivePanel» ves a qué cuenta se copia y puedes cambiarla a la que tengas abierta.
+
 ## Versión 1.6.10
 - **Sincronizar carpetas (como MEGA):** elige carpetas de la tablet o del móvil y todo lo que pongas o cambies en ellas se sube solo a DrivePanel. Si borras algo, va a la papelera de DrivePanel. Está en el menú de la web → «Sincronizar carpetas», o con el botón Atrás → «Sincronizar carpetas».
 - Cada dispositivo guarda en su propia carpeta (por ejemplo «Tablet / Galaxy Tab / Documentos») y en la web ves qué carpetas se sincronizan desde cada PC, tablet o móvil.
