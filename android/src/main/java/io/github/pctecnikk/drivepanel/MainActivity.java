@@ -963,8 +963,11 @@ public class MainActivity extends Activity {
             String bh = Uri.parse(base).getHost(), uh = Uri.parse(url).getHost();
             if (bh == null || !bh.equalsIgnoreCase(uh)) return;
             String c = CookieManager.getInstance().getCookie(base);
-            if (c != null && !c.equals(prefs.getString(CopiaFotos.K_COOKIE, null))) {
-                prefs.edit().putString(CopiaFotos.K_COOKIE, c).apply();
+            // La sesion de la web solo pasa a la copia de fotos si es del mismo usuario que la activo:
+            // si cambias a otra cuenta (p. ej. admin), la copia sigue subiendo a la suya.
+            if (c != null && !c.equals(prefs.getString(CopiaFotos.K_WEB_COOKIE, null))) {
+                prefs.edit().putString(CopiaFotos.K_WEB_COOKIE, c).apply();
+                learnUser(base, c);
             }
             // El idioma elegido en la web (cookie dp_lang) manda tambien en las pantallas de la app
             if (c != null) {
@@ -975,6 +978,19 @@ public class MainActivity extends Activity {
             }
             if (c != null && c.contains("dp_session=")) askNotifications();
         } catch (Exception ignored) { }
+    }
+
+    /** Pregunta al servidor de quien es la sesion abierta en la app y, si es la cuenta de la copia, la renueva. */
+    private void learnUser(final String base, final String cookie) {
+        new Thread(new Runnable() { @Override public void run() {
+            String user = CopiaFotos.whoIs(MainActivity.this, base, cookie);
+            if (user == null || !cookie.equals(prefs.getString(CopiaFotos.K_WEB_COOKIE, null))) return;
+            SharedPreferences.Editor e = prefs.edit().putString(CopiaFotos.K_WEB_USER, user);
+            String owner = prefs.getString(CopiaFotos.K_USER, "");
+            if (owner.isEmpty() || owner.equals(user)) e.putString(CopiaFotos.K_USER, user).putString(CopiaFotos.K_COOKIE, cookie);
+            e.apply();
+            runOnUiThread(new Runnable() { @Override public void run() { if (copia != null) copia.refresh(); } });
+        } }).start();
     }
 
     /** Android 13+: pide una vez permiso de notificaciones (para el aviso de disco lleno). */
@@ -1116,6 +1132,8 @@ public class MainActivity extends Activity {
                         new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int which) {
                             long since = which == 0 ? System.currentTimeMillis() / 1000 : 0;
                             prefs.edit().putLong(CopiaFotos.K_START, since).apply();
+                            // la copia es de la cuenta que la activa (la que esta abierta ahora)
+                            CopiaFotos.useWebAccount(MainActivity.this);
                             if (hasMediaPermission()) {
                                 prefs.edit().putBoolean(CopiaFotos.K_ON, true).apply();
                                 CopiaFotos.schedule(MainActivity.this);

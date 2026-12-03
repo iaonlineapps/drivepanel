@@ -46,6 +46,9 @@ public class CopiaFotos extends JobService {
     static final String K_ON = "auto_on", K_WIFI = "auto_wifi", K_FOLDER = "auto_folder", K_CAMERA = "auto_camera",
             K_SINCE = "auto_since", K_SINCE_ID = "auto_since_id", K_STATUS = "auto_status", K_LAST = "auto_last",
             K_COOKIE = "auto_cookie", K_TOTAL = "auto_total", K_PAUSED = "auto_paused", K_START = "auto_start", K_ALBUMS_OFF = "auto_albums_off";
+    /** Cuenta de DrivePanel a la que se copia (la que activo la copia) y la que esta abierta ahora en la app.
+     *  K_COOKIE es SIEMPRE la sesion de K_USER: cambiar de usuario en la web no cambia a donde se copia. */
+    static final String K_USER = "auto_user", K_WEB_USER = "web_user", K_WEB_COOKIE = "web_cookie";
     static final String DEFAULT_FOLDER = "Fotos del móvil";
     private static final int JOB_PERIODIC = 41, JOB_TRIGGER = 42, JOB_NOW = 43;
     private static final String CHANNEL = "copia";
@@ -56,6 +59,43 @@ public class CopiaFotos extends JobService {
 
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("drivepanel", MODE_PRIVATE);
+    }
+
+    // ------------------------------------------------------------------ Cuenta
+
+    /** Usuario de DrivePanel de esa sesion (null si no hay sesion o no se puede preguntar). */
+    static String whoIs(Context c, String base, String cookie) {
+        if (base == null || cookie == null || !cookie.contains("dp_session=")) return null;
+        HttpURLConnection h = null;
+        try {
+            h = (HttpURLConnection) new URL(followRedirect(c, base) + "/api/me").openConnection();
+            h.setConnectTimeout(15000);
+            h.setReadTimeout(20000);
+            h.setRequestProperty("Cookie", cookie);
+            h.setRequestProperty("User-Agent", "DrivePanelAndroid/" + version(c));
+            if (h.getResponseCode() != 200) return null;
+            InputStream in = h.getInputStream();
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) bo.write(buf, 0, n);
+            String u = new JSONObject(bo.toString("UTF-8")).optString("username", "");
+            return u.isEmpty() ? null : u;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (h != null) h.disconnect();
+        }
+    }
+
+    /** La copia (y la sincronizacion de carpetas) pasa a subir a la cuenta abierta ahora en la app. */
+    static boolean useWebAccount(Context c) {
+        SharedPreferences p = prefs(c);
+        String u = p.getString(K_WEB_USER, null), ck = p.getString(K_WEB_COOKIE, null);
+        if (u == null || ck == null) return false;
+        SharedPreferences.Editor e = p.edit().putString(K_USER, u).putString(K_COOKIE, ck);
+        if (!u.equals(p.getString(K_USER, ""))) e.putLong(K_TOTAL, 0).remove(K_LAST);
+        e.apply();
+        return true;
     }
 
     // ------------------------------------------------------------------ Programar

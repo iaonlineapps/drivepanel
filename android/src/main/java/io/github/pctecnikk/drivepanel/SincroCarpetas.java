@@ -100,6 +100,8 @@ public class SincroCarpetas extends JobService {
         } catch (Exception ignored) { }
         List<Pair> list = pairs(c);
         for (Pair p : list) if (p.uri.equals(tree.toString())) return null;
+        // la primera carpeta (sin copia de fotos activa) se sincroniza con la cuenta abierta ahora
+        if (list.isEmpty() && !prefs(c).getBoolean(CopiaFotos.K_ON, false)) CopiaFotos.useWebAccount(c);
         Pair p = new Pair();
         p.id = randomId(6);
         p.uri = tree.toString();

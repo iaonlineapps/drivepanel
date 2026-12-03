@@ -56,7 +56,7 @@ final class PantallaCopia {
     private TextView vPhotos, vVideos, vLeft, vDone, vLast;
     // Ajustes
     private Switch sOn, sWifi, sCamera;
-    private TextView vFolder, vBattery, vBatteryHint, vWhich, vAlbums;
+    private TextView vAccount, vFolder, vBattery, vBatteryHint, vWhich, vAlbums;
     private View batteryRow, extraBox;
 
     private volatile long[] counts;        // fotos, videos, faltan, bytes que faltan
@@ -303,6 +303,11 @@ final class PantallaCopia {
         sCamera = toggle(x, Tr.t("Solo de la cámara"), Tr.t("Sin WhatsApp, Telegram ni capturas"));
         divider(x);
 
+        LinearLayout ar = clickRow(x, Tr.t("Cuenta de DrivePanel"));
+        vAccount = (TextView) ar.getTag();
+        ar.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { chooseAccount(); } });
+        divider(x);
+
         LinearLayout fr = clickRow(x, Tr.t("Carpeta en DrivePanel"));
         vFolder = (TextView) fr.getTag();
         fr.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { editFolder(); } });
@@ -412,6 +417,9 @@ final class PantallaCopia {
         sWifi.setChecked(p.getBoolean(CopiaFotos.K_WIFI, true));
         sCamera.setChecked(p.getBoolean(CopiaFotos.K_CAMERA, true));
         extraBox.setVisibility(on ? View.VISIBLE : View.GONE);
+        String owner = p.getString(CopiaFotos.K_USER, ""), web = p.getString(CopiaFotos.K_WEB_USER, "");
+        vAccount.setText((owner.isEmpty() ? "—" : owner) + "  ›");
+        vAccount.setTextColor(!owner.isEmpty() && !web.isEmpty() && !owner.equals(web) ? 0xFFE37400 : GREY);
         String f = p.getString(CopiaFotos.K_FOLDER, Tr.t(CopiaFotos.DEFAULT_FOLDER));
         vFolder.setText((f.isEmpty() ? Tr.t("Mi unidad") : f) + "  ›");
         int offN = CopiaFotos.albumsOff(a).size();
@@ -419,6 +427,28 @@ final class PantallaCopia {
         long st = CopiaFotos.start(a);
         vWhich.setText((st <= 0 ? Tr.t("Todas") : Tr.t("Desde el ")
                 + new SimpleDateFormat("d/M/yyyy", new Locale("es", "ES")).format(new Date(st * 1000))) + "  ›");
+    }
+
+    /** A que cuenta se copian las fotos: la que activo la copia, aunque luego se cambie de usuario en la app. */
+    private void chooseAccount() {
+        final String owner = p.getString(CopiaFotos.K_USER, ""), web = p.getString(CopiaFotos.K_WEB_USER, "");
+        String msg = Tr.t("Las fotos y las carpetas sincronizadas de este móvil se suben solo a la cuenta «{owner}», aunque cambies de usuario en la app.")
+                .replace("{owner}", owner.isEmpty() ? "—" : owner);
+        boolean other = !web.isEmpty() && !web.equals(owner);
+        if (other) msg += "\n\n" + Tr.t("Ahora tienes abierta la cuenta «{web}».").replace("{web}", web);
+        AlertDialog.Builder b = new AlertDialog.Builder(a)
+                .setTitle(Tr.t("Cuenta de DrivePanel"))
+                .setMessage(msg)
+                .setNegativeButton(Tr.t("Cerrar"), null);
+        if (other) b.setPositiveButton(Tr.t("Copiar a «{web}»").replace("{web}", web), new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) {
+            if (CopiaFotos.useWebAccount(a)) {
+                a.toast(Tr.t("Ahora se copia a la cuenta «{web}»").replace("{web}", web));
+                syncSwitches();
+                countsAt = 0;
+                refresh();
+            }
+        } });
+        b.show();
     }
 
     private void editFolder() {
