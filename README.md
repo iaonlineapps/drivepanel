@@ -27,6 +27,13 @@ WebDAV para que el móvil suba las fotos solo.
 - **Usuarios:** registro con aprobación del administrador, cuotas, foto de perfil.
 - **WebDAV** por usuario en `/dav/`, para que el móvil suba las fotos solo.
 - **Aviso de disco lleno:** avisa una vez al llegar a «casi lleno» (85 %) y otra al llegar a «lleno» (95 %), en la web y como notificación en la app del móvil. Si tienes un bot de Telegram, también te llega por Telegram (opcional, en **Ajustes → Avisos de disco lleno**; los pasos para crear el bot con @BotFather vienen ahí mismo).
+- **Buscar** dentro de la carpeta abierta, con un botón **«Buscar en todo»** para mirar en toda tu unidad.
+- **Ordenar y agrupar** los archivos por fecha, día, mes, año o tipo.
+- **Descargar carpetas tal cual**, sin .zip (en Chrome y Edge, y en la app de Android).
+- **Sincronizar carpetas** del PC, la tablet o el móvil: desde el navegador sin instalar nada, o con el programa para Windows (mira [más abajo](#sincronizar-carpetas-del-pc-la-tablet-o-el-móvil)).
+- **Cambio rápido de usuario:** las cuentas se recuerdan en el dispositivo y se cambia con un toque desde tu foto.
+- **Código de recuperación:** si olvidas el usuario o la contraseña, recuperas la cuenta con tu código.
+- **Novedades:** después de cada actualización sale una ventana con lo nuevo de esa versión.
 - Se puede **instalar en el móvil** como app (desde el navegador o con la **APK para Android**), y tiene modo claro y oscuro.
 
 Hecho con Python (FastAPI + SQLite) y JavaScript sin frameworks.
@@ -53,6 +60,11 @@ video, audio, PDF and text, .zip download · Trash · sharing with another user 
 public link that can expire · users with admin approval and quotas · WebDAV at `/dav/` · disk full
 warnings in the web, the phone app and (optional) Telegram ·
 installable on the phone (from the browser or with the Android APK).
+
+**Also:** search inside the open folder or everywhere · sort and group by date, day, month, year or type ·
+download folders as they are (no .zip) · sync folders from your PC, tablet or phone (from the browser or
+with the Windows program) · quick account switching · recovery code if you forget your user or password ·
+a "What's new" window after every update.
 
 **Documents:** PDF, Word (.docx) and Excel (.xlsx, .csv) files open and can be edited inside DrivePanel, with nothing extra installed on the Pi (the browser does the work): write, draw or sign, highlight and fill in forms on PDFs; edit Word documents; formulas, cell formatting and several sheets in spreadsheets. New documents can be created from **New**.
 
@@ -101,6 +113,21 @@ values (the keys are the Spanish texts) and add the code to `LANGS` in
 ![Mi unidad](docs/capturas/mi-unidad.png)
 
 ![Panel de actividad](docs/capturas/panel.png)
+
+### Lo más nuevo
+
+| | |
+|---|---|
+| ![Cambio rápido de usuario](docs/capturas/cambio-usuario.png) | ![Buscar en la carpeta](docs/capturas/buscar-en-carpeta.png) |
+| **Cambio rápido de usuario** desde tu foto | **Buscar** en la carpeta abierta o en todo |
+| ![Sincronizar carpetas](docs/capturas/sincronizar.png) | ![Descargar una carpeta](docs/capturas/descargar-carpeta.png) |
+| **Sincronizar carpetas** desde el navegador | **Descargar carpetas** tal cual, sin .zip |
+| ![Firmar un PDF](docs/capturas/documentos-pdf.png) | ![Editar un Word](docs/capturas/documentos-word.png) |
+| **PDF**: escribir, dibujar o firmar | **Word**: ver y editar sin salir de DrivePanel |
+| ![Novedades](docs/capturas/novedades.png) | ![Recuperar la cuenta](docs/capturas/recuperar-cuenta.png) |
+| **Novedades** al actualizar | **Recuperar la cuenta** con el código |
+
+*Las capturas usan datos inventados.*
 
 <details>
 <summary><b>Más capturas</b></summary>
