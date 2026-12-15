@@ -141,6 +141,33 @@ def usage(username: str) -> int:
     return total
 
 
+_usage_busy = set()
+
+
+def usage_quick(username: str):
+    """Para /api/me (lo primero que pide la web al abrirse): contesta al momento con el
+    último total conocido, aunque esté caducado, y lo recalcula en segundo plano. Sumar
+    todo el disco de un usuario (cientos de GB, miles de fotos) puede tardar muchos
+    segundos con el disco «frío», y mientras tanto la web se quedaba en blanco.
+    Devuelve None si aún no se había calculado nunca."""
+    with _usage_lock:
+        hit = _usage.get(username)
+        if hit and hit[0] > time.time():
+            return hit[1]
+        if username in _usage_busy:
+            return hit[1] if hit else None
+        _usage_busy.add(username)
+
+    def work():
+        try:
+            usage(username)
+        finally:
+            with _usage_lock:
+                _usage_busy.discard(username)
+    threading.Thread(target=work, daemon=True, name=f"usage-{username}").start()
+    return hit[1] if hit else None
+
+
 def add_usage(username: str, delta: int):
     with _usage_lock:
         hit = _usage.get(username)

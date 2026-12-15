@@ -82,9 +82,9 @@ const enc = encodeURIComponent;
 async function api(url, opts = {}) {
   if (opts.json !== undefined) { opts.body = JSON.stringify(opts.json); opts.headers = {'Content-Type':'application/json'}; opts.method = opts.method || 'POST'; }
   const r = await fetch(url, opts);
-  if (r.status === 401 && !url.includes('/api/login')) { showAuth(); throw new Error(t('Sesión caducada')); }
+  if (r.status === 401 && !url.includes('/api/login')) { showAuth(); throw Object.assign(new Error(t('Sesión caducada')), {status: 401}); }
   let data = null; try { data = await r.json(); } catch (e) {}
-  if (!r.ok) throw new Error((data && data.detail && (typeof data.detail === 'string' ? data.detail : t('Datos no válidos'))) || ('Error ' + r.status));
+  if (!r.ok) throw Object.assign(new Error((data && data.detail && (typeof data.detail === 'string' ? data.detail : t('Datos no válidos'))) || ('Error ' + r.status)), {status: r.status});
   return data;
 }
 const shareQ = () => S.share ? `&share=${S.share}` : '';
@@ -99,7 +99,7 @@ const keyOf = it => S.view === 'trash' ? String(it.id) : (it.share_id ? 's' + it
 /* ---------- acceso ---------- */
 let registering = false;
 function showAuth(adding = false) {
-  $('#app').classList.add('hidden'); $('#auth').classList.remove('hidden');
+  $('#boot').classList.add('hidden'); $('#app').classList.add('hidden'); $('#auth').classList.remove('hidden');
   $('#authCancel').classList.toggle('hidden', !adding);
   if (adding) { $('#authUser').value = ''; $('#authPass').value = ''; $('#authMsg').textContent = ''; }
   paintAuthAccounts(adding);
@@ -242,14 +242,28 @@ async function newRecoveryDialog() {
   return p;
 }
 
+/* Pantalla de carga: si el servidor tarda o no contesta, se dice en vez de dejar la página en blanco */
+function bootState(msg, retry) {
+  $('#bootMsg').textContent = msg;
+  $('#bootSpin').classList.toggle('hidden', !!retry); $('#bootRetry').classList.toggle('hidden', !retry);
+}
+$('#bootRetry').onclick = () => { bootState(t('Cargando…')); start(); };
 async function start() {
-  try { S.me = await api('/api/me'); } catch (e) { showAuth(); return; }
+  const slow = setTimeout(() => bootState(t('El servidor está tardando en contestar. Espera un momento…')), 6000);
+  try { S.me = await api('/api/me'); }
+  catch (e) {
+    // 401 (sin sesión) o datos no válidos: pantalla de acceso, como siempre.
+    // Sin conexión o error del servidor (502 de Pangolin, servidor reiniciándose…): avisar y dejar reintentar.
+    if (e.status && e.status < 500) showAuth();
+    else { $('#boot').classList.remove('hidden'); bootState(t('No se puede conectar con el servidor. Puede que se esté reiniciando o que no haya conexión.'), true); }
+    return;
+  } finally { clearTimeout(slow); }
   // el idioma guardado en la cuenta manda (asi es el mismo en el PC, el movil y la app)
   // (si lo acaba de elegir en la pantalla de acceso, se guarda ese en la cuenta)
   let chosen = null; try { chosen = localStorage.getItem('dp-lang-chosen'); localStorage.removeItem('dp-lang-chosen'); } catch (e) {}
   if (chosen && S.me.lang !== LANG) { S.me.lang = LANG; api('/api/me/lang', {json: {lang: LANG}}).catch(() => {}); }
   else if (S.me.lang && LANGS[S.me.lang] && S.me.lang !== LANG) { setLang(S.me.lang); location.reload(); return; }
-  $('#auth').classList.add('hidden'); $('#app').classList.remove('hidden');
+  $('#boot').classList.add('hidden'); $('#auth').classList.add('hidden'); $('#app').classList.remove('hidden');
   $('#userName').textContent = S.me.username; $('#menuName').textContent = S.me.username;
   paintAvatars(); paintVersion(); applyAccent(S.me.accent);
   if (S.me.chunk_mb) CHUNK = S.me.chunk_mb * 1024 * 1024;

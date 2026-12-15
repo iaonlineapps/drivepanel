@@ -15,7 +15,7 @@ from .i18n import tr, lang_of, norm as norm_lang
 from .version import VERSION
 from .config import STORAGE, TRASH, TMP, CONFIG, ARCHIVE, ALLOW_REGISTER
 from .fsutil import (user_root, trash_root, safe_path, valid_name, unique_path, entry,
-                     walk_files, usage, add_usage, invalidate, changed, thumbnail, clean_rel,
+                     walk_files, usage, usage_quick, add_usage, invalidate, changed, thumbnail, clean_rel,
                      tree, tree_entry, IMAGE_EXT, VIDEO_EXT, kind)
 
 
@@ -363,7 +363,7 @@ def change_pw(p: PwChange, request: Request, u=Depends(current_user)):
 def me(u=Depends(current_user)):
     pending = db.q1("SELECT COUNT(*) n FROM users WHERE status='pending'")["n"] if u["is_admin"] else 0
     return {"username": u["username"], "is_admin": bool(u["is_admin"]), "quota": u["quota"],
-            "used": usage(u["username"]), "pending": pending, "avatar": avatar_version(u["id"]), "version": VERSION,
+            "used": usage_quick(u["username"]), "pending": pending, "avatar": avatar_version(u["id"]), "version": VERSION,
             "disk_alert": alerts.for_user(u),
             "lang": u["lang"] if "lang" in u.keys() else None, "has_recovery": bool(u["recovery"]),
             **settings.public()}
