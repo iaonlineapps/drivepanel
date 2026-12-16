@@ -5,6 +5,11 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.28
+
+- **Ya no se queda en blanco al abrir:** mientras el servidor contesta sale el logo con «Cargando…». Si tarda, lo dice; y si no hay conexión o el servidor se está reiniciando, sale un aviso con el botón **Reintentar**.
+- **Abre más rápido:** al entrar ya no espera a sumar todo lo que ocupan tus archivos (con muchas fotos podía tardar bastantes segundos). Ese número se calcula aparte.
+
 ## 1.0.27
 
 - **Ordenar y agrupar archivos:** nuevo botón arriba a la derecha, junto a cuadrícula y lista. Ordena por nombre, más nuevos, más antiguos, subidos hace poco o tamaño.

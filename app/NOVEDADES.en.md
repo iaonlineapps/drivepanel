@@ -2,6 +2,11 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.28
+
+- **No more blank page when opening:** while the server answers you see the logo with “Loading…”. If it takes long it says so, and if there's no connection or the server is restarting you get a notice with a **Try again** button.
+- **Opens faster:** signing in no longer waits to add up the space your files use (with many photos it could take quite a few seconds). That number is worked out separately.
+
 ## 1.0.27
 
 - **Sort and group files:** new button at the top right, next to grid and list. Sort by name, newest, oldest, recently uploaded or size.

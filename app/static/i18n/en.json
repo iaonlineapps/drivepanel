@@ -782,5 +782,8 @@
  "Por año": "By year",
  "Por tipo": "By type",
  "PDF": "PDF",
- "Ayer": "Yesterday"
+ "Ayer": "Yesterday",
+ "Reintentar": "Try again",
+ "El servidor está tardando en contestar. Espera un momento…": "The server is taking a while to answer. Please wait a moment…",
+ "No se puede conectar con el servidor. Puede que se esté reiniciando o que no haya conexión.": "Can't connect to the server. It may be restarting, or there's no connection."
 }
