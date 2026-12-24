@@ -2,6 +2,12 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.29
+
+- **Much faster downloads away from home:** in Chrome and Edge, large files are downloaded over several connections at once, to make better use of 5G, 4G or Wi-Fi. It asks where to save it first.
+- **If the connection drops, it carries on by itself** from where it was, without starting the file again. You can follow it in the downloads panel, with the speed and time left.
+- When downloading folders as they are, large files also use several connections.
+
 ## 1.0.28
 
 - **No more blank page when opening:** while the server answers you see the logo with “Loading…”. If it takes long it says so, and if there's no connection or the server is restarting you get a notice with a **Try again** button.

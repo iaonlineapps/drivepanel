@@ -9,7 +9,10 @@
      los guarda en Descargas/<carpeta>/<subcarpetas> del móvil.
    - Navegador de un móvil Android: ofrece abrirla en la app.
    - Otros navegadores (Firefox, Safari...): se descargan uno detrás de otro, todos juntos.
-   El .zip de siempre sigue estando como opción. */
+   El .zip de siempre sigue estando como opción.
+   Archivos grandes (16 MB o más) en Chrome y Edge: se bajan por trozos con varias conexiones
+   a la vez (dlPieces). Por internet (5G, Pangolin...) una sola conexión no aprovecha la línea;
+   con varias se suma la velocidad de todas. Si un trozo se corta, sigue por donde iba. */
 
 const FS_OK = typeof window.showDirectoryPicker === 'function' && window.isSecureContext !== false;
 // Chrome o Edge en el ordenador abriendo DrivePanel por http://IP (sin https): el navegador
@@ -18,6 +21,7 @@ const CHROMIUM_PC = !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && 
 const FS_FLAG = !FS_OK && CHROMIUM_PC && window.isSecureContext === false;
 const APP_OK = () => !!(window.DPAndroid && typeof window.DPAndroid.downloadFolder === 'function');
 const DL_PARALLEL = 3, DL_TRIES = 6;
+const FAST_MIN = 16 * 1024 ** 2, PIECE = 8 * 1024 ** 2, PIECE_CONN = 6, PIECE_TRIES = 8;
 const DL = {jobs: [], queue: [], active: 0, total: 0, done: 0, skipped: 0, failed: [], bytesTotal: 0, bytesDone: 0,
             samples: [], cancelled: false, title: '', ctrl: new Set()};
 
@@ -114,6 +118,74 @@ async function sequential(tree, share) {
   }
 }
 
+/* ---------- Chrome / Edge: un archivo grande, con varias conexiones ---------- */
+const FAST_OK = () => FS_OK && typeof window.showSaveFilePicker === 'function' && !window.DPAndroid;
+async function fastFile(it, share) {
+  if (DL.active || DL.queue.length) return toast(t('Ya hay una descarga en marcha'));
+  let handle;
+  try { handle = await window.showSaveFilePicker({id: 'dp-bajar', startIn: 'downloads', suggestedName: it.name}); }
+  catch (e) { if (e.name !== 'AbortError') location.href = dlFileUrl(it.path, share); return; }  // si falla, como siempre
+  Object.assign(DL, {queue: [], active: 0, total: 1, done: 0, skipped: 0, failed: [], bytesTotal: it.size, single: true,
+                     bytesDone: 0, samples: [], cancelled: false, title: handle.name, root: '', started: Date.now()});
+  $('#dlList').innerHTML = '';
+  DL.queue.push({path: it.path, rel: handle.name, size: it.size, share, handle});
+  $('#dlPanel').classList.remove('hidden', 'min', 'finished');
+  dlUpdate(); dlPump();
+}
+
+/* Baja job por trozos de PIECE con PIECE_CONN peticiones a la vez y los escribe en su sitio.
+   Si una se corta, la repite desde el byte donde iba. Devuelve cuando está todo. */
+async function dlPieces(job, w, ctrl, st, bar) {
+  const n = Math.ceil(job.size / PIECE), url = dlFileUrl(job.path, job.share), mine = new AbortController();
+  const onAbort = () => mine.abort(); ctrl.signal.addEventListener('abort', onAbort);
+  let next = 0, tag = null, stop = null, waiting = 0;
+  job.got = 0;
+  const paint = () => { if (waiting) return; const pct = job.got / job.size * 100; bar.style.width = pct + '%'; st.textContent = Math.floor(pct) + '%'; };
+  const sleep = ms => new Promise(z => setTimeout(z, ms));
+  const worker = async () => {
+    while (next < n && !stop && !DL.cancelled) {
+      const i = next++, start = i * PIECE, end = Math.min(job.size, start + PIECE) - 1;
+      let have = 0, tries = 0;
+      while (start + have <= end) {
+        if (stop || DL.cancelled) return;
+        try {
+          const headers = {Range: `bytes=${start + have}-${end}`};
+          if (tag) headers['If-Range'] = tag;
+          const r = await fetch(url, {credentials: 'same-origin', cache: 'no-store', signal: mine.signal, headers});
+          if (r.status !== 206) {
+            const e = new Error(r.status === 404 ? t('Ya no existe en el servidor') : r.status === 200 ? t('El archivo ha cambiado en el servidor') : `Error ${r.status}`);
+            e.fatal = r.status < 500 && r.status !== 408 && r.status !== 429;
+            throw e;
+          }
+          tag = tag || r.headers.get('ETag');
+          const rd = r.body.getReader();
+          while (true) {
+            const {done, value} = await rd.read();
+            if (done) break;
+            const len = Math.min(value.length, end + 1 - start - have);
+            if (len <= 0) break;
+            await w.write({type: 'write', position: start + have, data: len < value.length ? value.subarray(0, len) : value});
+            have += len; job.got += len; DL.bytesDone += len; tries = 0; paint();
+          }
+          if (start + have <= end) throw new Error(t('Error de red'));
+        } catch (e) {
+          if (stop || DL.cancelled) return;
+          if (e.name === 'AbortError' || e.fatal || ++tries >= PIECE_TRIES) { stop = e; mine.abort(); return; }
+          const wait = [1, 2, 5, 10, 20, 30, 60][tries - 1] || 60;
+          waiting++;
+          for (let s = wait; s > 0 && !stop && !DL.cancelled; s--) { st.textContent = t('Error de red') + '. ' + t('Reintento {i}/{n} en {s}s', {i: tries, n: PIECE_TRIES - 1, s}); await sleep(1000); }
+          waiting--;
+        }
+      }
+    }
+  };
+  try { await Promise.all(Array.from({length: Math.min(PIECE_CONN, n)}, worker)); }
+  finally { ctrl.signal.removeEventListener('abort', onAbort); }
+  if (DL.cancelled) throw new DOMException('cancel', 'AbortError');
+  if (stop) throw stop;
+  return job.got;
+}
+
 /* ---------- Chrome / Edge: directo a una carpeta del equipo ---------- */
 async function toDisk(tree, share, name) {
   if (DL.active || DL.queue.length) return toast(t('Ya hay una descarga de carpeta en marcha'));
@@ -128,7 +200,7 @@ async function toDisk(tree, share, name) {
   };
   try { for (const d of tree.dirs) await dirOf(d); }
   catch (e) { return toast(t('No se ha podido crear la carpeta en tu equipo') + ': ' + e.message); }
-  Object.assign(DL, {queue: [], active: 0, total: tree.files.length, done: 0, skipped: 0, failed: [], bytesTotal: tree.size,
+  Object.assign(DL, {queue: [], active: 0, total: tree.files.length, done: 0, skipped: 0, failed: [], bytesTotal: tree.size, single: false,
                      bytesDone: 0, samples: [], cancelled: false, title: name, root: root.name, started: Date.now()});
   $('#dlList').innerHTML = '';
   tree.files.forEach(f => DL.queue.push({...f, share, dirOf}));
@@ -158,18 +230,22 @@ function dlRow(job) {
 async function dlOne(job) {
   const i = job.rel.lastIndexOf('/'), fname = job.rel.slice(i + 1);
   let dir;
-  try { dir = await job.dirOf(i < 0 ? '' : job.rel.slice(0, i)); } catch (e) { return {ok: false, error: e.message}; }
-  // si ya está con el mismo tamaño, se salta (así se puede continuar una descarga cortada)
-  try { const old = await (await dir.getFileHandle(fname)).getFile(); if (old.size === job.size) { DL.bytesDone += job.size; return {ok: true, skipped: true}; } } catch (e) { /* no está */ }
+  if (!job.handle) {
+    try { dir = await job.dirOf(i < 0 ? '' : job.rel.slice(0, i)); } catch (e) { return {ok: false, error: e.message}; }
+    // si ya está con el mismo tamaño, se salta (así se puede continuar una descarga cortada)
+    try { const old = await (await dir.getFileHandle(fname)).getFile(); if (old.size === job.size) { DL.bytesDone += job.size; return {ok: true, skipped: true}; } } catch (e) { /* no está */ }
+  }
   job.row = job.row || dlRow(job); DL.current = job.rel;
   const st = job.row.querySelector('.st'), bar = job.row.querySelector('.bar div');
   job.row.classList.remove('failed'); st.className = 'st';
   let w, offset = 0, tries = 0;
-  try { w = await (await dir.getFileHandle(fname, {create: true})).createWritable(); }
+  job.got = 0;
+  try { w = await (job.handle || await dir.getFileHandle(fname, {create: true})).createWritable(); }
   catch (e) { return dlFail(job, e.message); }
   const ctrl = new AbortController(); DL.ctrl.add(ctrl);
   try {
-    while (true) {
+    if (job.size >= FAST_MIN) await dlPieces(job, w, ctrl, st, bar);
+    else while (true) {
       if (DL.cancelled) throw new DOMException('cancel', 'AbortError');
       let r;
       try {
@@ -194,7 +270,7 @@ async function dlOne(job) {
     await w.close();
   } catch (e) {
     try { await w.abort(); } catch (x) {}
-    DL.bytesDone -= offset;
+    DL.bytesDone -= offset + (job.got || 0);
     DL.ctrl.delete(ctrl);
     if (DL.cancelled) { dropDlRow(job.row); return {ok: false}; }
     return dlFail(job, e.message === 'Failed to fetch' ? t('Error de red') : e.message);
@@ -243,6 +319,7 @@ function dlFinish() {
   dlUpdate(); $('#dlPanel').classList.add('finished');
   if (DL.cancelled) return;
   const secs = Math.round((Date.now() - DL.started) / 1000);
+  if (DL.single && !DL.failed.length) return toast(t('«{name}» descargado en {time}', {name: DL.title, time: fmtEta(Math.round((Date.now() - DL.started) / 1000)) || '1 s'}), 5000);
   toast(DL.failed.length ? t('Descarga terminada con {n} errores', {n: DL.failed.length})
     : t('«{name}» descargada: {n} archivos en {time}', {name: DL.title, n: fmtNum(DL.done + DL.skipped), time: fmtEta(secs) || '1 s'}), 5000);
 }

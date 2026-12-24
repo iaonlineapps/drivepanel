@@ -732,6 +732,8 @@ function download(items) {
   const url = one ? fileUrl(items[0].path, true) : '/api/zip?' + items.map(i => 'paths=' + enc(i.path)).join('&') + shareQ();
   const name = one ? items[0].name : (items.length === 1 ? items[0].name : 'DrivePanel') + '.zip';
   if (ANDROID_WEB) return appOrHere(url, name);
+  // archivos grandes en Chrome/Edge: con varias conexiones a la vez (bajar.js)
+  if (one && items[0].size >= FAST_MIN && typeof FAST_OK === 'function' && FAST_OK()) return fastFile(items[0], S.share);
   location.href = url;
 }
 // En el navegador de un móvil Android: elegir entre abrir la descarga en la app DrivePanel
