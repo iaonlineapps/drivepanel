@@ -2,6 +2,11 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.30
+
+- **Fixed:** fast downloads could get stuck after the first pieces (for example at 1 %). Now, if a connection hangs for more than 15 seconds, it is cut and repeated from where it was.
+- The file is saved in order, from start to end, and the panel shows how many connections are downloading at once.
+
 ## 1.0.29
 
 - **Much faster downloads away from home:** in Chrome and Edge, large files are downloaded over several connections at once, to make better use of 5G, 4G or Wi-Fi. It asks where to save it first.
