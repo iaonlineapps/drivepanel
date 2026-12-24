@@ -36,8 +36,10 @@ import java.util.Locale;
 /**
  * Panel de descargas dentro de la app, como el de subidas de la web: aparece en cuanto se
  * pulsa Descargar y muestra cada archivo con su barra, lo que lleva, la velocidad y el tiempo
- * que queda. Permite cancelar, reintentar y abrir. La descarga la hace el administrador de
- * descargas de Android, asi que sigue aunque se cierre la app.
+ * que queda. Permite cancelar, reintentar y abrir. Los archivos de DrivePanel se bajan con
+ * varias conexiones a la vez (DescargaServicio); los zip, los enlaces y los archivos pequenos de
+ * una carpeta, con el administrador de descargas de Android. En los dos casos siguen aunque se
+ * cierre la app.
  */
 final class Descargas {
 
@@ -275,7 +277,9 @@ final class Descargas {
             JSONArray arr = new JSONArray(prefs.getString(KEY, "[]"));
             for (int i = 0; i < arr.length(); i++) {
                 Item it = Item.fromJson(arr.getJSONObject(i));
-                if (it.id >= 0) items.add(it);
+                if (it.id < 0) continue;
+                items.add(it);
+                if (DescargaServicio.is(it.id) && isActive(it.status)) DescargaServicio.resume(a, it.id);
             }
         } catch (Exception ignored) { }
     }
@@ -305,6 +309,7 @@ final class Descargas {
         for (int i = items.size() - 1; i >= 0; i--) {
             Item it = items.get(i);
             if (isActive(it.status)) { active = true; continue; }
+            if (DescargaServicio.is(it.id)) DescargaServicio.remove(a, it.id);
             list.removeView(it.row);
             items.remove(i);
         }
@@ -466,17 +471,20 @@ final class Descargas {
             if (!isActive(it.status) && it.lastBytes >= 0) continue;
             Cursor c = null;
             try {
-                c = dm.query(new DownloadManager.Query().setFilterById(it.id));
-                if (c == null || !c.moveToFirst()) {
+                DescargaServicio.Info f = null;
+                boolean fast = DescargaServicio.is(it.id);
+                if (fast) f = DescargaServicio.query(a, it.id);
+                else c = dm.query(new DownloadManager.Query().setFilterById(it.id));
+                if (fast ? f == null : c == null || !c.moveToFirst()) {
                     // La han quitado desde fuera (por ejemplo desde la barra de notificaciones)
                     if (isActive(it.status)) { it.status = -1; changed = true; }
                     paint(it, 0, -1, 0);
                     continue;
                 }
-                int st = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-                long done = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
-                long total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
-                int reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+                int st = fast ? f.status : c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                long done = fast ? f.done : c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                long total = fast ? f.total : c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                int reason = fast ? f.reason : c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
                 if (st == DownloadManager.STATUS_RUNNING && it.lastBytes >= 0 && now > it.lastTime) {
                     double inst = (done - it.lastBytes) * 1000.0 / (now - it.lastTime);
                     it.speed = it.speed <= 0 ? inst : it.speed * 0.7 + inst * 0.3;
@@ -508,7 +516,10 @@ final class Descargas {
         // las de carpeta ya bajadas se quitan de la lista (puede haber miles)
         for (int i = items.size() - 1; i >= 0; i--) {
             Item it = items.get(i);
-            if (it.folder && it.status == DownloadManager.STATUS_SUCCESSFUL) { list.removeView(it.row); items.remove(i); changed = true; }
+            if (it.folder && it.status == DownloadManager.STATUS_SUCCESSFUL) {
+                if (DescargaServicio.is(it.id)) DescargaServicio.remove(a, it.id); // solo el apunte: el archivo se queda
+                list.removeView(it.row); items.remove(i); changed = true;
+            }
         }
         if (changed) save();
         boolean feeding = feed();
@@ -549,7 +560,7 @@ final class Descargas {
 
         if (isActive(st)) {
             setBtn(it.btnA, Tr.t("Cancelar"), new View.OnClickListener() { @Override public void onClick(View v) {
-                dm.remove(it.id);
+                forget(it);
                 it.status = -1;
                 save();
                 paint(it, 0, -1, 0);
@@ -562,7 +573,7 @@ final class Descargas {
         } else {
             setBtn(it.btnA, Tr.t("Reintentar"), new View.OnClickListener() { @Override public void onClick(View v) { retry(it); } });
             setBtn(it.btnB, Tr.t("Quitar"), new View.OnClickListener() { @Override public void onClick(View v) {
-                dm.remove(it.id);
+                forget(it);
                 list.removeView(it.row);
                 items.remove(it);
                 save();
@@ -577,11 +588,19 @@ final class Descargas {
         b.setOnClickListener(l);
     }
 
+    private void forget(Item it) {
+        if (DescargaServicio.is(it.id)) DescargaServicio.remove(a, it.id);
+        else dm.remove(it.id);
+    }
+
     private void retry(Item it) {
-        dm.remove(it.id);
-        long id = enqueuer.enqueue(it);
-        if (id < 0) return;
-        it.id = id;
+        // las rapidas siguen por donde iban; las otras empiezan de nuevo
+        if (!DescargaServicio.is(it.id) || !DescargaServicio.retry(a, it.id)) {
+            forget(it);
+            long id = enqueuer.enqueue(it);
+            if (id < 0) return;
+            it.id = id;
+        }
         it.status = DownloadManager.STATUS_PENDING;
         it.notified = false;
         it.lastBytes = -1;
@@ -594,9 +613,10 @@ final class Descargas {
 
     private void open(Item it) {
         try {
-            Uri u = dm.getUriForDownloadedFile(it.id);
+            boolean fast = DescargaServicio.is(it.id);
+            Uri u = fast ? DescargaServicio.uri(a, it.id) : dm.getUriForDownloadedFile(it.id);
             if (u == null) throw new Exception();
-            String mime = dm.getMimeTypeForDownloadedFile(it.id);
+            String mime = fast ? DescargaServicio.mime(a, it.id) : dm.getMimeTypeForDownloadedFile(it.id);
             Intent i = new Intent(Intent.ACTION_VIEW);
             i.setDataAndType(u, mime != null ? mime : "*/*");
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -689,7 +709,7 @@ final class Descargas {
         switch (r) {
             case DownloadManager.PAUSED_WAITING_FOR_NETWORK: return Tr.t("esperando conexión");
             case DownloadManager.PAUSED_QUEUED_FOR_WIFI: return Tr.t("esperando wifi");
-            case DownloadManager.PAUSED_WAITING_TO_RETRY: return "reintentando";
+            case DownloadManager.PAUSED_WAITING_TO_RETRY: return Tr.t("reintentando");
             default: return Tr.t("esperando");
         }
     }

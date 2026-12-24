@@ -2,6 +2,10 @@
 
 <!-- La versión más nueva va arriba. Numeración de poco en poco: 1.6.1, 1.6.2, 1.6.3... (la etiqueta en GitHub es android-v1.6.1). -->
 
+## Versión 1.6.12
+- **Descargas más rápidas fuera de casa:** los archivos grandes se bajan con varias conexiones a la vez, para aprovechar mejor el 5G, el 4G o la wifi.
+- **Si se corta, sigue por donde iba:** ya no hay que empezar un archivo grande desde cero. Reintenta sola y, si cierras la app, continúa al volver a abrirla.
+
 ## Versión 1.6.11
 - **La copia de fotos es de una sola cuenta:** las fotos y las carpetas sincronizadas se suben solo a la cuenta que activó la copia. Si cambias de usuario en la app (por ejemplo, a admin), ya no se copian también ahí.
 - En Copia de fotos → «Cuenta de DrivePanel» ves a qué cuenta se copia y puedes cambiarla a la que tengas abierta.

@@ -58,6 +58,8 @@ final class Tr {
 
     static {
         e("Sincronizar carpetas", "Sync folders");
+        e("Descargas", "Downloads");
+        e("reintentando", "retrying");
         e("Elige carpetas de este dispositivo: todo lo que pongas o cambies en ellas se sube solo a DrivePanel. Si borras algo, va a la papelera de DrivePanel. Lo que hagas en la web no cambia nada aquí.", "Choose folders on this device: everything you add or change in them is uploaded to DrivePanel automatically. If you delete something, it goes to the DrivePanel trash. What you do on the web does not change anything here.");
         e("+ Añadir una carpeta", "+ Add a folder");
         e("Sincronizar ahora", "Sync now");
