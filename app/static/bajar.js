@@ -12,7 +12,7 @@
    El .zip de siempre sigue estando como opción.
    Archivos grandes (16 MB o más) en Chrome y Edge: se bajan por trozos con varias conexiones
    a la vez (dlPieces). Por internet (5G, Pangolin...) una sola conexión no aprovecha la línea;
-   con varias se suma la velocidad de todas. Si un trozo se corta, sigue por donde iba. */
+   con varias se suma la velocidad de todas. Si un trozo se corta o se cuelga, sigue por donde iba. */
 
 const FS_OK = typeof window.showDirectoryPicker === 'function' && window.isSecureContext !== false;
 // Chrome o Edge en el ordenador abriendo DrivePanel por http://IP (sin https): el navegador
@@ -22,6 +22,8 @@ const FS_FLAG = !FS_OK && CHROMIUM_PC && window.isSecureContext === false;
 const APP_OK = () => !!(window.DPAndroid && typeof window.DPAndroid.downloadFolder === 'function');
 const DL_PARALLEL = 3, DL_TRIES = 6;
 const FAST_MIN = 16 * 1024 ** 2, PIECE = 8 * 1024 ** 2, PIECE_CONN = 6, PIECE_TRIES = 8;
+// Si una petición pasa este tiempo sin recibir nada (el 5G la ha dejado colgada), se corta y se repite
+const STALL_MS = 15000;
 const DL = {jobs: [], queue: [], active: 0, total: 0, done: 0, skipped: 0, failed: [], bytesTotal: 0, bytesDone: 0,
             samples: [], cancelled: false, title: '', ctrl: new Set()};
 
@@ -133,54 +135,93 @@ async function fastFile(it, share) {
   dlUpdate(); dlPump();
 }
 
-/* Baja job por trozos de PIECE con PIECE_CONN peticiones a la vez y los escribe en su sitio.
-   Si una se corta, la repite desde el byte donde iba. Devuelve cuando está todo. */
+/* Baja job por trozos de PIECE con PIECE_CONN peticiones a la vez. Los trozos se guardan en el
+   archivo en orden, de principio a fin (los que llegan antes esperan en memoria, como mucho
+   AHEAD trozos). Cada petición tiene un vigilante: si pasa STALL_MS sin recibir nada (el 5G la
+   ha dejado colgada), se corta y se repite desde el byte donde iba. */
 async function dlPieces(job, w, ctrl, st, bar) {
   const n = Math.ceil(job.size / PIECE), url = dlFileUrl(job.path, job.share), mine = new AbortController();
+  const AHEAD = PIECE_CONN * 2, pieces = new Map(), sleep = ms => new Promise(z => setTimeout(z, ms));
   const onAbort = () => mine.abort(); ctrl.signal.addEventListener('abort', onAbort);
-  let next = 0, tag = null, stop = null, waiting = 0;
+  let next = 0, saved = 0, tag = null, stop = null, waiting = 0, receiving = 0, saving = null, wake = null;
   job.got = 0;
-  const paint = () => { if (waiting) return; const pct = job.got / job.size * 100; bar.style.width = pct + '%'; st.textContent = Math.floor(pct) + '%'; };
-  const sleep = ms => new Promise(z => setTimeout(z, ms));
+  const kick = () => { if (wake) { const f = wake; wake = null; f(); } };
+  const paint = () => {
+    if (waiting) return;
+    const pct = job.got / job.size * 100; bar.style.width = pct + '%';
+    st.textContent = Math.floor(pct) + '%' + (receiving ? ' · ' + t('{n} conexiones', {n: receiving}) : saving && Date.now() - saving > 5000 ? ' · ' + t('guardando…') : '');
+  };
+  // escribe en orden los trozos ya completos
+  let flushing = null;
+  const ready = () => pieces.has(saved) && pieces.get(saved).done;
+  const flush = () => {
+    if (!flushing) flushing = (async () => {
+      while (ready() && !stop) {
+        const pc = pieces.get(saved);
+        saving = Date.now();
+        for (const c of pc.chunks) await w.write(c);
+        saving = null;
+        pieces.delete(saved); saved++; kick();
+      }
+    })().catch(e => { if (!stop) { stop = e; mine.abort(); } kick(); })
+      .finally(() => { flushing = null; if (ready() && !stop) flush(); });
+    return flushing;
+  };
   const worker = async () => {
     while (next < n && !stop && !DL.cancelled) {
+      if (next - saved >= AHEAD) { await new Promise(z => { const prev = wake; wake = () => { z(); prev && prev(); }; }); continue; }
       const i = next++, start = i * PIECE, end = Math.min(job.size, start + PIECE) - 1;
-      let have = 0, tries = 0;
-      while (start + have <= end) {
+      const pc = {chunks: [], have: 0, done: false}; pieces.set(i, pc);
+      let tries = 0;
+      while (start + pc.have <= end) {
         if (stop || DL.cancelled) return;
+        const ac = new AbortController(), cut = () => ac.abort(); mine.signal.addEventListener('abort', cut);
+        let last = Date.now(), stalled = false, counted = false;
+        const watch = setInterval(() => { if (Date.now() - last > STALL_MS) { stalled = true; ac.abort(); } }, 1000);
         try {
-          const headers = {Range: `bytes=${start + have}-${end}`};
+          const headers = {Range: `bytes=${start + pc.have}-${end}`};
           if (tag) headers['If-Range'] = tag;
-          const r = await fetch(url, {credentials: 'same-origin', cache: 'no-store', signal: mine.signal, headers});
+          const r = await fetch(url, {credentials: 'same-origin', cache: 'no-store', signal: ac.signal, headers});
+          last = Date.now();
           if (r.status !== 206) {
             const e = new Error(r.status === 404 ? t('Ya no existe en el servidor') : r.status === 200 ? t('El archivo ha cambiado en el servidor') : `Error ${r.status}`);
             e.fatal = r.status < 500 && r.status !== 408 && r.status !== 429;
             throw e;
           }
           tag = tag || r.headers.get('ETag');
+          receiving++; counted = true;
           const rd = r.body.getReader();
           while (true) {
             const {done, value} = await rd.read();
             if (done) break;
-            const len = Math.min(value.length, end + 1 - start - have);
-            if (len <= 0) break;
-            await w.write({type: 'write', position: start + have, data: len < value.length ? value.subarray(0, len) : value});
-            have += len; job.got += len; DL.bytesDone += len; tries = 0; paint();
+            last = Date.now();
+            const len = Math.min(value.length, end + 1 - start - pc.have);
+            if (len <= 0) { rd.cancel().catch(() => {}); break; }
+            pc.chunks.push(len < value.length ? value.slice(0, len) : value);
+            pc.have += len; job.got += len; DL.bytesDone += len; tries = 0; paint();
           }
-          if (start + have <= end) throw new Error(t('Error de red'));
+          if (start + pc.have <= end) throw new Error(t('Error de red'));
         } catch (e) {
           if (stop || DL.cancelled) return;
-          if (e.name === 'AbortError' || e.fatal || ++tries >= PIECE_TRIES) { stop = e; mine.abort(); return; }
+          if (stalled) e = new Error(t('Error de red'));  // colgada: se repite como un corte
+          if (e.name === 'AbortError' || e.fatal || ++tries >= PIECE_TRIES) { stop = e; mine.abort(); kick(); return; }
           const wait = [1, 2, 5, 10, 20, 30, 60][tries - 1] || 60;
+          clearInterval(watch); if (counted) { receiving--; counted = false; }
           waiting++;
           for (let s = wait; s > 0 && !stop && !DL.cancelled; s--) { st.textContent = t('Error de red') + '. ' + t('Reintento {i}/{n} en {s}s', {i: tries, n: PIECE_TRIES - 1, s}); await sleep(1000); }
           waiting--;
+        } finally {
+          clearInterval(watch); mine.signal.removeEventListener('abort', cut);
+          if (counted) receiving--;
         }
       }
+      pc.done = true; paint(); flush();
     }
   };
-  try { await Promise.all(Array.from({length: Math.min(PIECE_CONN, n)}, worker)); }
-  finally { ctrl.signal.removeEventListener('abort', onAbort); }
+  try {
+    await Promise.all(Array.from({length: Math.min(PIECE_CONN, n)}, worker));
+    while (!stop && !DL.cancelled && saved < n) { await flush(); if (saved < n && !flushing) await sleep(50); }
+  } finally { ctrl.signal.removeEventListener('abort', onAbort); }
   if (DL.cancelled) throw new DOMException('cancel', 'AbortError');
   if (stop) throw stop;
   return job.got;

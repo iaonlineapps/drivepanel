@@ -5,6 +5,11 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.30
+
+- **Arreglado:** las descargas rápidas podían quedarse paradas tras los primeros trozos (por ejemplo, en el 1 %). Ahora, si una conexión se queda colgada más de 15 segundos, se corta sola y se repite por donde iba.
+- El archivo se guarda en orden, de principio a fin, y el panel dice cuántas conexiones están bajando a la vez.
+
 ## 1.0.29
 
 - **Descargas mucho más rápidas fuera de casa:** en Chrome y Edge, los archivos grandes se bajan con varias conexiones a la vez, para aprovechar mejor el 5G, el 4G o la wifi. La primera vez te pregunta dónde guardarlo.
