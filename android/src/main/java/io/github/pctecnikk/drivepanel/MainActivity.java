@@ -734,9 +734,11 @@ public class MainActivity extends Activity {
         descargas.add(it);
     }
 
-    /** Pide la descarga al administrador de descargas de Android. Devuelve su id o -1. */
+    /** Empieza la descarga: rapida si se puede y, si no, con el administrador de Android. Devuelve su id o -1. */
     private long enqueueDownload(Descargas.Item d) {
         try {
+            long fast = DescargaServicio.enqueue(this, d);
+            if (fast >= 0) return fast;
             String name = d.name;
             DownloadManager.Request r = new DownloadManager.Request(Uri.parse(d.url));
             String cookies = CookieManager.getInstance().getCookie(d.url);

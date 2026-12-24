@@ -1,5 +1,9 @@
 # What's new in the DrivePanel Android app
 
+## Version 1.6.12
+- **Faster downloads away from home:** large files are downloaded over several connections at once, to make better use of 5G, 4G or Wi-Fi.
+- **If it gets cut off, it carries on:** no need to start a large file from scratch. It retries by itself and, if you close the app, it continues when you open it again.
+
 ## Version 1.6.11
 - **Photo backup belongs to one account:** photos and synced folders are only uploaded to the account that turned the backup on. If you switch user in the app (for example, to admin), they are no longer backed up there too.
 - In Photo backup → “DrivePanel account” you can see which account it backs up to and switch it to the one you have open.
