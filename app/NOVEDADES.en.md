@@ -2,6 +2,11 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.31
+
+- **Even faster downloads away from home:** the browser was squeezing all connections into a single one, and over 5G a single connection is slow. Large files now download over 8 truly separate connections, to get close to your line's maximum.
+- If one gets cut off or hangs, it is repeated by itself from where it was.
+
 ## 1.0.30
 
 - **Fixed:** fast downloads could get stuck after the first pieces (for example at 1 %). Now, if a connection hangs for more than 15 seconds, it is cut and repeated from where it was.
