@@ -5,6 +5,11 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.31
+
+- **Descargas aún más rápidas fuera de casa:** el navegador juntaba todas las conexiones en una sola, y por el 5G una sola va lenta. Ahora los archivos grandes se bajan por 8 conexiones separadas de verdad, para acercarse a lo máximo que da tu línea.
+- Si alguna se corta o se queda colgada, se repite sola por donde iba.
+
 ## 1.0.30
 
 - **Arreglado:** las descargas rápidas podían quedarse paradas tras los primeros trozos (por ejemplo, en el 1 %). Ahora, si una conexión se queda colgada más de 15 segundos, se corta sola y se repite por donde iba.

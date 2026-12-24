@@ -21,7 +21,25 @@ const CHROMIUM_PC = !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && 
 const FS_FLAG = !FS_OK && CHROMIUM_PC && window.isSecureContext === false;
 const APP_OK = () => !!(window.DPAndroid && typeof window.DPAndroid.downloadFolder === 'function');
 const DL_PARALLEL = 3, DL_TRIES = 6;
-const FAST_MIN = 16 * 1024 ** 2, PIECE = 8 * 1024 ** 2, PIECE_CONN = 6, PIECE_TRIES = 8;
+const FAST_MIN = 16 * 1024 ** 2, PIECE = 8 * 1024 ** 2, PIECE_CONN = 8, PIECE_TRIES = 8;
+// El navegador mete todas las peticiones normales en UNA conexión (HTTP/2) y por el 5G una sola
+// conexión va lenta. Cada WebSocket es una conexión propia: se bajan los trozos por varios a la
+// vez (servidor 1.0.31 o más nuevo; si no hay, se usan peticiones normales).
+const WS_URL = () => location.origin.replace(/^http/, 'ws') + '/api/ws/file';
+function wsOpen(signal) {
+  const s = new WebSocket(WS_URL()); s.binaryType = 'arraybuffer'; s.q = []; s.wake = null; s.closed = false;
+  const poke = () => { if (s.wake) { const f = s.wake; s.wake = null; f(); } };
+  s.onmessage = e => { s.q.push(e.data); poke(); };
+  return new Promise((ok, ko) => {
+    s.onopen = () => { s.onclose = () => { s.closed = true; poke(); }; ok(s); };
+    s.onclose = () => { s.closed = true; ko(new Error('ws')); };
+    signal.addEventListener('abort', () => { if (s.readyState === WebSocket.CONNECTING) { s.closed = true; ko(new Error('ws')); try { s.close(); } catch (x) {} } }, {once: true});  // se ha colgado al abrir
+  });
+}
+async function wsNext(s) {
+  while (!s.q.length) { if (s.closed) throw new Error(t('Error de red')); await new Promise(z => { s.wake = z; }); }
+  return s.q.shift();
+}
 // Si una petición pasa este tiempo sin recibir nada (el 5G la ha dejado colgada), se corta y se repite
 const STALL_MS = 15000;
 const DL = {jobs: [], queue: [], active: 0, total: 0, done: 0, skipped: 0, failed: [], bytesTotal: 0, bytesDone: 0,
@@ -141,8 +159,9 @@ async function fastFile(it, share) {
    ha dejado colgada), se corta y se repite desde el byte donde iba. */
 async function dlPieces(job, w, ctrl, st, bar) {
   const n = Math.ceil(job.size / PIECE), url = dlFileUrl(job.path, job.share), mine = new AbortController();
-  const AHEAD = PIECE_CONN * 2, pieces = new Map(), sleep = ms => new Promise(z => setTimeout(z, ms));
+  const AHEAD = PIECE_CONN + 4, pieces = new Map(), socks = new Set(), sleep = ms => new Promise(z => setTimeout(z, ms));
   const onAbort = () => mine.abort(); ctrl.signal.addEventListener('abort', onAbort);
+  let useWs = typeof WebSocket === 'function', wsOk = false;
   let next = 0, saved = 0, tag = null, stop = null, waiting = 0, receiving = 0, saving = null, wake = null;
   job.got = 0;
   const kick = () => { if (wake) { const f = wake; wake = null; f(); } };
@@ -168,6 +187,7 @@ async function dlPieces(job, w, ctrl, st, bar) {
     return flushing;
   };
   const worker = async () => {
+    let sock = null;
     while (next < n && !stop && !DL.cancelled) {
       if (next - saved >= AHEAD) { await new Promise(z => { const prev = wake; wake = () => { z(); prev && prev(); }; }); continue; }
       const i = next++, start = i * PIECE, end = Math.min(job.size, start + PIECE) - 1;
@@ -179,6 +199,35 @@ async function dlPieces(job, w, ctrl, st, bar) {
         let last = Date.now(), stalled = false, counted = false;
         const watch = setInterval(() => { if (Date.now() - last > STALL_MS) { stalled = true; ac.abort(); } }, 1000);
         try {
+          if (useWs) {
+            if (!sock || sock.closed) {
+              try { sock = await wsOpen(ac.signal); socks.add(sock); wsOk = true; }
+              catch (e) {
+                if (!wsOk && !stalled) { useWs = false; continue; }  // el servidor no tiene WebSocket: peticiones normales
+                throw new Error(t('Error de red'));
+              }
+            }
+            const s = sock, kill = () => { s.closed = true; s.q.length = 0; if (s.wake) { const f = s.wake; s.wake = null; f(); } try { s.close(); } catch (x) {} };
+            ac.signal.addEventListener('abort', kill);
+            s.send(JSON.stringify({path: job.path, share: job.share || null, start: start + pc.have, end, size: job.size}));
+            last = Date.now(); receiving++; counted = true;
+            while (true) {
+              const m = await wsNext(s);
+              last = Date.now();
+              if (typeof m === 'string') {
+                if (m === 'ok') break;
+                const code = +m.split(':')[1] || 500;
+                const e = new Error(code === 404 ? t('Ya no existe en el servidor') : code === 409 ? t('El archivo ha cambiado en el servidor') : `Error ${code}`);
+                e.fatal = code < 500; throw e;
+              }
+              const value = new Uint8Array(m), len = Math.min(value.length, end + 1 - start - pc.have);
+              if (len <= 0) continue;
+              pc.chunks.push(len < value.length ? value.slice(0, len) : value);
+              pc.have += len; job.got += len; DL.bytesDone += len; tries = 0; paint();
+            }
+            ac.signal.removeEventListener('abort', kill);
+            continue;
+          }
           const headers = {Range: `bytes=${start + pc.have}-${end}`};
           if (tag) headers['If-Range'] = tag;
           const r = await fetch(url, {credentials: 'same-origin', cache: 'no-store', signal: ac.signal, headers});
@@ -221,7 +270,7 @@ async function dlPieces(job, w, ctrl, st, bar) {
   try {
     await Promise.all(Array.from({length: Math.min(PIECE_CONN, n)}, worker));
     while (!stop && !DL.cancelled && saved < n) { await flush(); if (saved < n && !flushing) await sleep(50); }
-  } finally { ctrl.signal.removeEventListener('abort', onAbort); }
+  } finally { ctrl.signal.removeEventListener('abort', onAbort); socks.forEach(x => x.close()); }
   if (DL.cancelled) throw new DOMException('cancel', 'AbortError');
   if (stop) throw stop;
   return job.got;

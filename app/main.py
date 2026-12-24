@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, Request, Depends, Query
+from fastapi import FastAPI, HTTPException, Request, Depends, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.exception_handlers import http_exception_handler
@@ -920,6 +920,58 @@ def get_file(path: str, share: int | None = None, download: int = 0, u=Depends(c
     if not p.is_file():
         raise HTTPException(404, "No encontrado")
     return send_file(p, bool(download))
+
+
+# --- descargas rapidas por WebSocket ----------------------------------------
+# El navegador mete todas las peticiones a un mismo servidor en UNA conexion (HTTP/2), y por
+# el 5G una sola conexion va lenta aunque la linea de mucho mas. Cada WebSocket, en cambio, es
+# una conexion propia: la web abre varios y pide por cada uno trozos del archivo (bajar.js).
+# Mensajes: el navegador manda {"path", "share", "start", "end"} (end incluido) y recibe los
+# bytes en mensajes binarios; despues, un texto "ok" o "error: ...". Se pueden pedir muchos
+# trozos seguidos por el mismo WebSocket.
+WS_CHUNK = 256 * 1024
+
+
+@app.websocket("/api/ws/file")
+async def ws_file(ws: WebSocket):
+    origin = ws.headers.get("origin", "").split("://", 1)[-1]
+    hosts = {ws.headers.get("host", "")} | {h.strip() for h in ws.headers.get("x-forwarded-host", "").split(",")}
+    if origin and origin not in hosts:  # solo desde la propia web (con proxy: su direccion publica)
+        await ws.close(code=1008)
+        return
+    u = db.session_user(ws.cookies.get(COOKIE, ""))
+    if not u:
+        await ws.close(code=1008)
+        return
+    await ws.accept()
+    try:
+        while True:
+            req = await ws.receive_json()
+            try:
+                _, p, _ = resolve(u, str(req.get("path", "")), req.get("share") or None)
+                if not p.is_file():
+                    raise HTTPException(404)
+                st = p.stat()
+                start, end = int(req.get("start", 0)), int(req.get("end", st.st_size - 1))
+                if req.get("size") is not None and int(req["size"]) != st.st_size:
+                    raise HTTPException(409)
+                if not 0 <= start <= end < st.st_size:
+                    raise HTTPException(416)
+            except HTTPException as e:
+                await ws.send_text(f"error: {e.status_code}")
+                continue
+            with open(p, "rb") as f:
+                f.seek(start)
+                left = end - start + 1
+                while left > 0:
+                    b = await asyncio.to_thread(f.read, min(WS_CHUNK, left))
+                    if not b:
+                        break
+                    await ws.send_bytes(b)
+                    left -= len(b)
+            await ws.send_text("ok" if left == 0 else "error: 500")
+    except (WebSocketDisconnect, RuntimeError, ValueError):
+        pass
 
 
 @app.get("/api/thumb")
