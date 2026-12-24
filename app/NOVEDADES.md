@@ -5,6 +5,12 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.29
+
+- **Descargas mucho más rápidas fuera de casa:** en Chrome y Edge, los archivos grandes se bajan con varias conexiones a la vez, para aprovechar mejor el 5G, el 4G o la wifi. La primera vez te pregunta dónde guardarlo.
+- **Si se corta la conexión, sigue sola por donde iba**, sin empezar el archivo desde cero. Lo ves en el panel de descargas, con la velocidad y el tiempo que queda.
+- Al bajar carpetas tal cual, los archivos grandes también van con varias conexiones.
+
 ## 1.0.28
 
 - **Ya no se queda en blanco al abrir:** mientras el servidor contesta sale el logo con «Cargando…». Si tarda, lo dice; y si no hay conexión o el servidor se está reiniciando, sale un aviso con el botón **Reintentar**.

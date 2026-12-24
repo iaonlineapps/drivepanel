@@ -785,5 +785,8 @@
  "Ayer": "Yesterday",
  "Reintentar": "Try again",
  "El servidor está tardando en contestar. Espera un momento…": "The server is taking a while to answer. Please wait a moment…",
- "No se puede conectar con el servidor. Puede que se esté reiniciando o que no haya conexión.": "Can't connect to the server. It may be restarting, or there's no connection."
+ "No se puede conectar con el servidor. Puede que se esté reiniciando o que no haya conexión.": "Can't connect to the server. It may be restarting, or there's no connection.",
+ "Ya hay una descarga en marcha": "A download is already running",
+ "El archivo ha cambiado en el servidor": "The file has changed on the server",
+ "«{name}» descargado en {time}": "“{name}” downloaded in {time}"
 }
