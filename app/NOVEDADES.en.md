@@ -2,6 +2,11 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.34
+
+- **Keep only the latest backups:** if a folder gets a dated backup every night, DrivePanel can keep just the latest ones (for example, 7) and delete the old ones by itself, so they don't fill the disk. It's in the folder's menu (⋮), under “Clean up old backups”. Unless you turn it on, nothing is deleted.
+- **Fixed on mobile:** selecting something made the page wider and some dialogs were cut off.
+
 ## 1.0.33
 
 - **The activity panel opens instantly**, even with hundreds of thousands of files. Every time you opened it, the server used to go through the whole disk, which could take over half a minute. Now it shows the latest count and updates it by itself.

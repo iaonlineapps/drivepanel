@@ -782,6 +782,7 @@ const actions = {
   purge: async () => { if (await confirmDialog(t('Eliminar para siempre'), t('Estos elementos se borrarán definitivamente. No se puede deshacer.'), t('Eliminar'))) { await api('/api/trash/delete', {json: {ids: selItems().map(i => i.id)}}); load(); loadStats(); } },
   clear: () => { S.sel.clear(); updateSel(); },
   props: () => propsDialog(selItems()),
+  retention: () => retentionDialog(selItems()[0]),
 };
 $('#selBar').addEventListener('click', e => { const b = e.target.closest('[data-sel]'); if (b) actions[b.dataset.sel](); });
 $('#emptyTrash').onclick = async () => { if (await confirmDialog(t('Vaciar papelera'), t('Se borrará todo lo que hay en la papelera para siempre.'), t('Vaciar'))) { await api('/api/trash/empty', {method:'POST'}); load(); loadStats(); } };
@@ -794,11 +795,13 @@ function openCtx(anchor, it) {
   if (own && !multi) opts.push(['share', 'share', 'Compartir'], ['rename', 'edit', 'Cambiar nombre']);
   if (own) opts.push(['move', 'move', 'Mover a…']);
   if ((S.view === 'recent' || S.view === 'photos' || S.q) && !multi) opts.push(['location', 'drive', 'Mostrar ubicación']);
+  if (own && !multi && it.dir) opts.push(['retention', 'clock', 'Limpiar copias viejas…']);
   if (!trash) opts.push(['props', 'info', 'Propiedades']);
   if (trash) opts.push(['restore', 'restore', 'Restaurar'], ['purge', 'forever', 'Eliminar para siempre']);
   if (own) opts.push(['-'], ['delete', 'trash', 'Mover a la papelera']);
   if (S.view === 'shared' && !S.share) opts.push(['delete', 'close', 'Quitar de compartidos']);
   m.innerHTML = opts.map(o => o[0] === '-' ? '<hr>' : `<button data-a="${o[0]}" class="${o[0] === 'delete' || o[0] === 'purge' ? 'danger' : ''}">${ic(o[1])}${t(o[2])}</button>`).join('');
+  m.style.left = m.style.top = '0';  // se mide sin salirse: si no, en el móvil ensancha la página
   m.classList.remove('hidden');
   let x, y;
   if (anchor.getBoundingClientRect) { const r = anchor.getBoundingClientRect(); x = r.left; y = r.bottom; } else { x = anchor.x; y = anchor.y; }
@@ -1876,6 +1879,30 @@ function showTip(html, e) {
 function hideTip() { tipEl.classList.add('hidden'); }
 document.addEventListener('mousemove', e => { if (e.target.closest?.('#liveChart')) return; const t = e.target.closest?.('[data-tip]'); t ? showTip(t.dataset.tip, e) : hideTip(); });
 document.addEventListener('touchstart', e => { const t = e.target.closest?.('[data-tip]'); if (t) { const p = e.touches[0]; showTip(t.dataset.tip, {clientX: p.clientX, clientY: p.clientY}); } else hideTip(); }, {passive: true});
+
+/* ---------- limpieza automática: guardar solo las últimas copias de una carpeta ---------- */
+async function retentionDialog(it) {
+  let r; try { r = await api('/api/retention?path=' + enc(it.path)); } catch (e) { return toast(e.message); }
+  const opts = [...new Set([0, 3, 7, 14, 30, r.keep])].sort((a, b) => a - b);
+  const p = dialog(`<h3>${t('Guardar solo las últimas copias')}</h3>
+    <p>${t('Para carpetas donde un programa deja cada día una copia de seguridad en una carpeta con la fecha (por ejemplo, 2026-12-25). DrivePanel borra solo las más viejas y así no se llena el disco.')}</p>
+    <label class="set-row"><span><b>${esc(it.name)}</b><small>${t(r.copies.length === 1 ? 'Ahora hay {n} copia con fecha' : 'Ahora hay {n} copias con fecha', {n: r.copies.length})}</small></span>
+      <select id="retKeep">${opts.map(n => `<option value="${n}" ${n === r.keep ? 'selected' : ''}>${n ? t('Las {n} últimas', {n}) : t('Guardar todas')}</option>`).join('')}</select></label>
+    <p id="retInfo" class="ret-info"></p>
+    <div class="actions"><button class="btn" data-close>${t('Cancelar')}</button><button class="btn primary" id="retSave">${t('Guardar')}</button></div>`);
+  const sel = $('#retKeep'), paint = () => {
+    const n = +sel.value, gone = n ? r.copies.slice(n) : [];
+    $('#retInfo').textContent = !n ? t('No se borra nada.') : gone.length
+      ? t(gone.length === 1 ? 'Al guardar se borra para siempre {n} copia: {from}.' : 'Al guardar se borran para siempre {n} copias: de {from} a {to}.', {n: gone.length, from: gone[gone.length - 1], to: gone[0]})
+      : t('Ahora no sobra ninguna. Las viejas se borrarán para siempre cuando lleguen nuevas. Lo demás de la carpeta no se toca.');
+    $('#retInfo').classList.toggle('danger', gone.length > 0);
+  };
+  sel.onchange = paint; paint();
+  $('#retSave').onclick = async () => {
+    try { await api('/api/retention', {json: {path: it.path, keep: +sel.value}}); closeDialog(); toast(t('Guardado')); setTimeout(() => { if (S.view === 'drive') load(); }, 2500); } catch (e) { toast(e.message); }
+  };
+  return p;
+}
 
 /* ---------- propiedades (como en Windows) ---------- */
 async function propsDialog(items) {

@@ -5,6 +5,11 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.34
+
+- **Guardar solo las últimas copias:** si en una carpeta te llega cada noche una copia de seguridad con la fecha, DrivePanel puede guardar solo las últimas (por ejemplo, 7) y borrar las viejas él solo, para que no llenen el disco. Está en el menú de la carpeta (⋮), en «Limpiar copias viejas». Si no lo activas, no borra nada.
+- **Arreglado en el móvil:** al seleccionar algo, la página se ensanchaba y algunos cuadros salían cortados.
+
 ## 1.0.33
 
 - **El panel de actividad se abre al momento**, aunque tengas cientos de miles de archivos. Antes, cada vez que lo abrías, el servidor recorría todo el disco y podía tardar más de medio minuto. Ahora enseña el último recuento y lo pone al día solo.
