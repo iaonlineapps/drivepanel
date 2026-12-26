@@ -2,6 +2,10 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.35
+
+- **More realistic disk estimate:** backups that are cleaned up automatically no longer count when working out how many days are left, because each new one replaces an old one.
+
 ## 1.0.34
 
 - **Keep only the latest backups:** if a folder gets a dated backup every night, DrivePanel can keep just the latest ones (for example, 7) and delete the old ones by itself, so they don't fill the disk. It's in the folder's menu (⋮), under “Clean up old backups”. Unless you turn it on, nothing is deleted.

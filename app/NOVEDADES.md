@@ -5,6 +5,10 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.35
+
+- **Cálculo del disco más real:** al decir en cuántos días se llena el disco, ya no se cuentan las copias que se limpian solas, porque según entra una se borra otra.
+
 ## 1.0.34
 
 - **Guardar solo las últimas copias:** si en una carpeta te llega cada noche una copia de seguridad con la fecha, DrivePanel puede guardar solo las últimas (por ejemplo, 7) y borrar las viejas él solo, para que no llenen el disco. Está en el menú de la carpeta (⋮), en «Limpiar copias viejas». Si no lo activas, no borra nada.

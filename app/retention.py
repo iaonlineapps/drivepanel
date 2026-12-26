@@ -80,6 +80,10 @@ def _day(name: str) -> date | None:
         return None
 
 
+def is_copy(name: str) -> bool:
+    return _day(name) is not None
+
+
 def split(folder: Path, keep: int) -> tuple[list[str], list[str]]:
     """(copias que se quedan, copias que sobran), de mas nueva a mas vieja."""
     limit = date.today() + timedelta(days=1)  # una fecha del futuro es un error: ni cuenta ni se borra

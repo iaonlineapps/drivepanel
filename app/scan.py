@@ -6,12 +6,12 @@ CONFIG/scan/<usuario>.json: el panel se abre al momento con el (tambien tras rei
 servidor) y se pone al dia solo cuando termina el recuento nuevo."""
 import json, os, re, threading, time
 
-from . import db
+from . import db, retention
 from .config import CONFIG, STORAGE, TRASH
 from .fsutil import dir_size, kind
 
 DAYS = 30
-FORMAT = 1       # si cambia lo que se guarda, los recuentos viejos se descartan
+FORMAT = 2       # si cambia lo que se guarda, los recuentos viejos se descartan
 MIN_TTL = 120    # segundos que vale un recuento si no ha cambiado nada
 REST = 20        # tras un recuento de N segundos se descansa al menos N x REST
 DEPTH = 3        # niveles de carpetas de los que se guarda el tamano
@@ -77,13 +77,15 @@ def top_folders(sizes: dict[str, list], n: int = TOP_FOLDERS) -> list[dict]:
 def _walk(username: str) -> dict:
     t0 = time.time()
     root = str(STORAGE / username)
-    kinds, days, folders_size, largest = {}, {}, {}, []
+    kinds, days, growth, folders_size, largest = {}, {}, {}, {}, []
+    # las copias que se limpian solas no llenan el disco: segun entra una, sale otra
+    cleaned = retention.rules(username)
     files = folders = total = 0
     start = t0 - DAYS * 86400
-    # (carpeta, ruta relativa, antecesoras a las que sumar, dentro de una oculta)
-    stack = [(root, "", (), False)]
+    # (carpeta, ruta relativa, antecesoras a las que sumar, dentro de una oculta, cuenta para el ritmo)
+    stack = [(root, "", (), False, True)]
     while stack:
-        d, rel, up, hidden = stack.pop()
+        d, rel, up, hidden, grows = stack.pop()
         n = size = 0
         try:
             with os.scandir(d) as it:
@@ -93,14 +95,15 @@ def _walk(username: str) -> dict:
                         if e.is_dir(follow_symlinks=False):
                             r = f"{rel}/{e.name}" if rel else e.name
                             if hid:
-                                stack.append((e.path, r, up, True))
+                                stack.append((e.path, r, up, True, False))
                                 continue
                             folders += 1
+                            g = grows and not (rel in cleaned and retention.is_copy(e.name))
                             if len(up) < DEPTH:
                                 folders_size[r] = [0, 0]
-                                stack.append((e.path, r, up + (r,), False))
+                                stack.append((e.path, r, up + (r,), False, g))
                             else:
-                                stack.append((e.path, r, up, False))
+                                stack.append((e.path, r, up, False, g))
                             continue
                         if not e.is_file(follow_symlinks=False):
                             continue
@@ -122,9 +125,12 @@ def _walk(username: str) -> dict:
                         del largest[8:]
                     # ctime = cuando llego el archivo al disco (la subida conserva la fecha original en mtime)
                     if st.st_ctime >= start:
-                        c = days.setdefault(time.strftime("%Y-%m-%d", time.localtime(st.st_ctime)), [0, 0])
+                        day = time.strftime("%Y-%m-%d", time.localtime(st.st_ctime))
+                        c = days.setdefault(day, [0, 0])
                         c[0] += 1
                         c[1] += st.st_size
+                        if grows:
+                            growth[day] = growth.get(day, 0) + st.st_size
         except OSError:
             continue
         for a in up:
@@ -138,7 +144,7 @@ def _walk(username: str) -> dict:
             "kinds": [{"kind": k, "count": v[0], "size": v[1]} for k, v in sorted(kinds.items(), key=lambda x: -x[1][1])],
             "largest": [{"name": r.rsplit("/", 1)[-1], "path": r, "dir": False, "size": s, "mtime": m, "ctime": c,
                          "kind": kind(r)} for s, r, m, c in largest[:5]],
-            "top_folders": top_folders(folders_size), "days": days}
+            "top_folders": top_folders(folders_size), "days": days, "growth": growth}
 
 
 def _run(username: str, ev: threading.Event):
@@ -237,7 +243,8 @@ def forget(username: str):
 
 
 def daily_growth(scans: list[dict], days: int = 7) -> int:
-    """Bytes que entran al dia de media en los ultimos `days` dias completos (sin contar hoy)."""
+    """Bytes que entran al dia de media en los ultimos `days` dias completos (sin contar hoy
+    ni las copias que se limpian solas)."""
     now = time.time()
     keys = [time.strftime("%Y-%m-%d", time.localtime(now - i * 86400)) for i in range(1, days + 1)]
-    return sum(s["days"].get(k, [0, 0])[1] for s in scans for k in keys) // days
+    return sum(s["growth"].get(k, 0) for s in scans for k in keys) // days
