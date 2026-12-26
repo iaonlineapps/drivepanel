@@ -5,3 +5,7 @@ wsgidav==4.4.1
 a2wsgi==1.10.10
 pillow==13.0.0
 opentelemetry-api<1.46  # 1.46 rompe fastapi (get_logger TypeError)
+pypdfium2==5.16.0
+# formatos extra de imagen (HEIC y JPEG XL); en ARM de 32 bits no hay y se queda sin ellos
+pi-heif==1.4.0; platform_machine == "x86_64" or platform_machine == "aarch64"
+pillow-jxl-plugin==1.3.8; platform_machine == "x86_64" or platform_machine == "aarch64"

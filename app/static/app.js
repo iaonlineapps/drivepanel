@@ -90,6 +90,15 @@ async function api(url, opts = {}) {
 const shareQ = () => S.share ? `&share=${S.share}` : '';
 const fileUrl = (p, dl) => `/api/file?path=${enc(p)}${shareQ()}${dl ? '&download=1' : ''}`;
 const thumbUrl = p => `/api/thumb?path=${enc(p)}${shareQ()}`;
+const viewUrl = p => `/api/view?path=${enc(p)}${shareQ()}`;  // la imagen convertida a JPEG por el servidor
+/* imágenes que los navegadores enseñan tal cual; el resto (HEIC, TIFF, RAW, PSD…) las convierte el servidor */
+const WEB_PIC = /\.(jpe?g|jpe|jfif|png|apng|gif|webp|avif|bmp|ico)$/i;
+const picUrl = it => it.kind === 'image' && WEB_PIC.test(it.name) ? fileUrl(it.path) : viewUrl(it.path);
+/* archivos sin extensión o con una rara: puede que sean imágenes, lo mira el servidor por dentro */
+const NOT_PIC = /\.(exe|msi|iso|img|apk|dmg|deb|bin|dll|stl|3mf|obj|step|stp|gcode|f3d|blend|db|sqlite|dat|bak|tmp|torrent|ttf|otf|woff2?|epub|mobi|mdb|accdb)$/i;
+const maybePic = it => it.kind === 'file' && it.size > 60 && it.size < 1e8 && !NOT_PIC.test(it.name);
+const thumbImg = it => it.kind === 'image' || it.kind === 'pdf' || maybePic(it)
+  ? `<img data-src="${thumbUrl(it.path)}" data-kind="${it.kind}"${it.kind === 'image' && WEB_PIC.test(it.name) && it.size < 1e7 ? ` data-full="${fileUrl(it.path)}"` : ''} class="t-${it.kind}" alt="" loading="lazy">` : '';
 
 /* ---------- estado ---------- */
 const S = { me: null, view: 'drive', path: '', share: null, shareName: '', items: [], sel: new Set(), last: null,
@@ -457,9 +466,7 @@ function myLinksHtml() {
 }
 
 function thumbHtml(it) {
-  if (it.kind === 'image' && !/\.(heic|heif)$/i.test(it.name)) return `<img data-src="${thumbUrl(it.path)}" alt="" loading="lazy">`;
-  if (it.kind === 'video') return `${ic('video', 'big-ic ic-video')}`;
-  return ic(it.kind, 'big-ic ic-' + it.kind);
+  return thumbImg(it) || ic(it.kind, 'big-ic ic-' + it.kind);
 }
 function sub(it) {
   if (S.view === 'trash') return t('Eliminado {date}', {date: fmtDate(it.mtime)});
@@ -650,7 +657,7 @@ function photosHtml() {
   S.items.forEach(it => {
     const m = new Date(it.mtime * 1000).toLocaleDateString(LOCALE, {month:'long', year:'numeric'});
     if (m !== month) { if (month) h += '</div>'; month = m; h += `<div class="photo-month">${m[0].toUpperCase() + m.slice(1)}</div><div class="photos">`; }
-    h += `<div class="item ph" data-k="${esc(keyOf(it))}" title="${esc(it.path)}">${it.kind === 'image' && !/\.(heic|heif)$/i.test(it.name) ? `<img data-src="${thumbUrl(it.path)}" alt="">` : ic(it.kind, 'big-ic ic-' + it.kind)}${it.kind === 'video' ? ic('play', 'play') : ''}</div>`;
+    h += `<div class="item ph" data-k="${esc(keyOf(it))}" title="${esc(it.path)}">${thumbHtml(it)}${it.kind === 'video' ? ic('play', 'play') : ''}</div>`;
   });
   return h + '</div>';
 }
@@ -660,7 +667,14 @@ let thumbObs;
 function observeThumbs(root) {
   thumbObs?.disconnect();
   thumbObs = new IntersectionObserver(es => es.forEach(e => {
-    if (e.isIntersecting) { const img = e.target; img.src = img.dataset.src; img.onerror = () => { img.replaceWith(Object.assign(document.createElement('i'), {innerHTML: svg('image'), className: 'big-ic ic-image'})); }; thumbObs.unobserve(img); }
+    if (e.isIntersecting) { const img = e.target; const k = img.dataset.kind || 'image';
+      img.onerror = () => {
+        // sin miniatura (p. ej. una imagen a medio bajar): se prueba con la original, si el navegador la entiende
+        if (img.dataset.full) { img.src = img.dataset.full; delete img.dataset.full; return; }
+        img.replaceWith(Object.assign(document.createElement('i'), {innerHTML: svg(k), className: 'big-ic ic-' + k}));
+      };
+      img.src = img.dataset.src; thumbObs.unobserve(img);
+    }
   }), {rootMargin: '300px'});
   root.querySelectorAll('img[data-src]').forEach(i => thumbObs.observe(i));
 }
@@ -995,14 +1009,33 @@ async function showViewer() {
   const it = vList[vIdx], b = $('#vBody'), url = fileUrl(it.path);
   $('#vName').textContent = it.name; $('#vDownload').href = fileUrl(it.path, true); $('#vDownload').onclick = ANDROID_WEB ? (e => { e.preventDefault(); appOrHere(fileUrl(it.path, true), it.name); }) : null;
   $('#vPrev').style.visibility = vIdx > 0 ? '' : 'hidden'; $('#vNext').style.visibility = vIdx < vList.length - 1 ? '' : 'hidden';
-  if (it.kind === 'image') b.innerHTML = `<img src="${url}" alt="">`;
+  if (it.kind === 'image') showPicture(it, b);
   else if (it.kind === 'video' || it.kind === 'audio') return showMedia(it, b, url);
-  else if (window.OFFICE && OFFICE.can(it)) { b.innerHTML = `<div class="nopreview">${ic(it.kind, 'big-ic')}<p>${esc(it.name)}</p><button class="btn primary" id="vOffice">${t('Abrir')}</button></div>`; $('#vOffice').onclick = () => { closeViewer(); OFFICE.open(it); }; }
+  else if (window.OFFICE && OFFICE.can(it)) { b.innerHTML = `<div class="nopreview">${it.kind === 'pdf' ? `<img class="v-page" src="${thumbUrl(it.path)}" alt="" onerror="this.remove()">` : ic(it.kind, 'big-ic')}<p>${esc(it.name)}</p><button class="btn primary" id="vOffice">${t('Abrir')}</button></div>`; $('#vOffice').onclick = () => { closeViewer(); OFFICE.open(it); }; }
   else if (it.kind === 'pdf') b.innerHTML = `<iframe src="${url}"></iframe>`;
   else if (it.kind === 'text' && it.size < 2e6) { b.innerHTML = `<pre>${t('Cargando…')}</pre>`; try { const t = await (await fetch(url)).text(); b.querySelector('pre').textContent = t; } catch (e) {} }
-  else b.innerHTML = `<div class="nopreview">${ic(it.kind, 'big-ic')}<p>${t('No hay vista previa para este archivo')}</p><a class="btn primary" href="${fileUrl(it.path, true)}">${t('Descargar ({size})', {size: fmtSize(it.size)})}</a></div>`;
+  else if (maybePic(it)) showPicture(it, b);
+  else noPreview(it, b);
   paintIcons(b);
-  const nx = vList[vIdx + 1]; if (nx && nx.kind === 'image') new Image().src = fileUrl(nx.path);
+  const nx = vList[vIdx + 1]; if (nx && nx.kind === 'image') new Image().src = picUrl(nx);
+}
+function noPreview(it, b) {
+  b.innerHTML = `<div class="nopreview">${ic(it.kind, 'big-ic')}<p>${t('No hay vista previa para este archivo')}</p><a class="btn primary" href="${fileUrl(it.path, true)}">${t('Descargar ({size})', {size: fmtSize(it.size)})}</a></div>`;
+  paintIcons(b);
+}
+/* Primero la imagen original; si el navegador no la entiende (p. ej. un .webp que por dentro
+   es otra cosa), la que convierte el servidor; y si tampoco, se ofrece descargarla. */
+function showPicture(it, b) {
+  const img = new Image(), urls = [...new Set([picUrl(it), viewUrl(it.path)])];
+  const wait = Object.assign(document.createElement('p'), {className: 'v-wait', textContent: t('Cargando…')});
+  img.alt = ''; img.className = 'loading' + (/\.svgz?$/i.test(it.name) ? ' v-svg' : '');
+  img.onload = () => { wait.remove(); img.classList.remove('loading'); };
+  img.onerror = () => {
+    if (!img.isConnected) return;  // ya se ha pasado a otro archivo
+    if (urls.length) img.src = urls.shift(); else noPreview(it, b);
+  };
+  b.replaceChildren(wait, img);
+  img.src = urls.shift();
 }
 /* ---------- reproductor de video y audio ----------
    El video se ve sin descargarlo entero: el navegador pide al servidor solo el trozo que

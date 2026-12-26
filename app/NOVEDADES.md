@@ -5,6 +5,13 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.32
+
+- **Se ve cualquier imagen:** ahora salen con su vista previa, y se abren en grande, las WebP, AVIF, HEIC (iPhone), TIFF, SVG, JPEG XL, PSD de Photoshop, iconos y las fotos RAW de las cámaras. Antes algunas solo salían con un icono.
+- **Da igual cómo se llame el archivo:** muchas imágenes bajadas de internet dicen ser .webp y por dentro son otra cosa, o no llevan extensión. DrivePanel mira el contenido y las enseña igual.
+- **Los PDF enseñan su primera página** en la cuadrícula, para reconocerlos sin abrirlos.
+- **Los PDF se abren en el visor de DrivePanel** (con zoom, imprimir, escribir y firmar) en vez de en el del navegador, que en algunos aparatos se quedaba en blanco. Lo mismo con Word, Excel y los demás documentos.
+
 ## 1.0.31
 
 - **Descargas aún más rápidas fuera de casa:** el navegador juntaba todas las conexiones en una sola, y por el 5G una sola va lenta. Ahora los archivos grandes se bajan por 8 conexiones separadas de verdad, para acercarse a lo máximo que da tu línea.
