@@ -14,7 +14,6 @@
  "Actividad reciente": "Recent activity",
  "Actual": "Current",
  "Actualizado": "Refreshed",
- "Actualizado {time}": "Updated {time}",
  "Actualizar": "Refresh",
  "Admin": "Admin",
  "Administrador": "Administrator",
@@ -168,7 +167,6 @@
  "Espacio por usuario": "Space per user",
  "Esta carpeta está vacía. Arrastra archivos aquí o usa «Nuevo».": "This folder is empty. Drag files here or use “New”.",
  "Estado": "Status",
- "Estado de la Raspberry Pi": "Raspberry Pi status",
  "Este audio no se puede ver en el navegador": "This audio can't be played in the browser",
  "Este vídeo no se puede ver en el navegador": "This video can't be played in the browser",
  "Estos elementos se borrarán definitivamente. No se puede deshacer.": "These items will be permanently deleted. This can't be undone.",
@@ -790,5 +788,14 @@
  "El archivo ha cambiado en el servidor": "The file has changed on the server",
  "«{name}» descargado en {time}": "“{name}” downloaded in {time}",
  "{n} conexiones": "{n} connections",
- "guardando…": "saving…"
+ "guardando…": "saving…",
+ "Archivos contados {when}": "Files counted {when}",
+ "Carpetas que más ocupan": "Largest folders",
+ "Contando tus archivos por primera vez. Puede tardar un minuto…": "Counting your files for the first time. It may take a minute…",
+ "Entran {size} al día. A este ritmo, el disco se llena en unos {n} días.": "{size} coming in per day. At this rate, the disk will be full in about {n} days.",
+ "Entran {size} al día. A este ritmo, el disco se llena en {n} día.": "{size} coming in per day. At this rate, the disk will be full in {n} day.",
+ "Estado del servidor": "Server status",
+ "Pulsa una para abrirla": "Click one to open it",
+ "Todavía no hay carpetas.": "No folders yet.",
+ "contando de nuevo…": "counting again…"
 }

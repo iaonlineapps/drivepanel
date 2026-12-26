@@ -2,6 +2,13 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.33
+
+- **The activity panel opens instantly**, even with hundreds of thousands of files. Every time you opened it, the server used to go through the whole disk, which could take over half a minute. Now it shows the latest count and updates it by itself.
+- **Largest folders:** the panel tells you which folders take up the space. Click one to open it.
+- **When the disk will be full:** administrators see how much comes in per day and how many days are left at that rate.
+- The storage figures in the menu and in Users no longer make you wait either.
+
 ## 1.0.32
 
 - **See any image:** WebP, AVIF, HEIC (iPhone), TIFF, SVG, JPEG XL, Photoshop PSD, icons and RAW camera photos now show a preview and open full size. Some of them used to show just an icon.

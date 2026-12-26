@@ -9,7 +9,7 @@ from wsgidav.fs_dav_provider import FilesystemProvider, FileResource, FolderReso
 
 from . import db, limits, ops
 from .config import STORAGE
-from .fsutil import usage, invalidate, changed, user_root
+from .fsutil import usage, add_usage, invalidate, changed, user_root
 
 
 def _ip(environ):
@@ -95,8 +95,9 @@ class _QuotaWriter:
         if self.failed:
             return
         self.f.close()
+        old = os.path.getsize(self.final) if os.path.isfile(self.final) else 0
         os.replace(self.tmp, self.final)
-        invalidate(self.username)
+        add_usage(self.username, self.written - old)
 
 
 class QFile(FileResource):

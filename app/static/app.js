@@ -1449,7 +1449,7 @@ async function loadStats() {
     LIVE.push({t: Date.now(), cpu: s.cpu, mem: s.mem ? s.mem.used / s.mem.total * 100 : null, temp: s.temp});
     if (LIVE.length > 60) LIVE.shift();
     if (S.view === 'panel') paintLive();
-    $('#stUser').textContent = s.quota ? t('{a} de {b}', {a: fmtSize(s.used), b: fmtSize(s.quota)}) : fmtSize(s.used);
+    $('#stUser').textContent = s.used == null ? '…' : s.quota ? t('{a} de {b}', {a: fmtSize(s.used), b: fmtSize(s.quota)}) : fmtSize(s.used);
     setBar('#barUser', s.quota ? s.used / s.quota * 100 : 0);
     $('#stDisk').textContent = t('{size} libres', {size: fmtSize(s.disk.free)}); setBar('#barDisk', (s.disk.total - s.disk.free) / s.disk.total * 100);
     if (s.cpu != null) { $('#stCpu').textContent = Math.round(s.cpu) + '%'; setBar('#barCpu', s.cpu); }
@@ -1714,39 +1714,60 @@ function ago(at) {
 }
 function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
 let panelMode = (() => { try { return localStorage.getItem('dp-panel-mode') || 'count'; } catch (e) { return 'count'; } })();
-let panelData = null;
+let panelData = null, panelTimer = 0;
 
+// El servidor contesta al momento con el último recuento. Si está contando otra vez, se
+// vuelve a preguntar cada pocos segundos y solo se repinta cuando hay números nuevos.
+function pollPanel() {
+  clearTimeout(panelTimer);
+  panelTimer = setTimeout(async () => {
+    if (S.view !== 'panel') return;
+    if (document.hidden) return pollPanel();
+    let d; try { d = await api('/api/dashboard'); } catch (e) { return pollPanel(); }
+    if (S.view !== 'panel') return;
+    if (d.scanned_at !== panelData.scanned_at || !d.scanning) paintPanel(d); else pollPanel();
+  }, 3000);
+}
 async function renderPanel() {
+  clearTimeout(panelTimer);
   crumbs(); $('#emptyTrash').classList.add('hidden'); updateSel();
   const c = $('#content');
   if (!panelData) c.innerHTML = `<div class="empty">${t('Calculando…')}</div>`;
   let d;
   try { d = await api('/api/dashboard'); } catch (e) { c.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
-  if (S.view !== 'panel') return;
+  if (S.view === 'panel') paintPanel(d);
+}
+function paintPanel(d) {
+  const c = $('#content');
   panelData = d;
+  const counted = d.scanned_at != null, wait = `<div class="dash-empty">${t('Contando tus archivos por primera vez. Puede tardar un minuto…')}</div>`;
   if (d.history && LIVE.length < d.history.length) { LIVE.length = 0; d.history.forEach(h => LIVE.push(h)); }
   const up30 = d.uploads.reduce((a, x) => a + x.size, 0), upN = d.uploads.reduce((a, x) => a + x.count, 0);
   const kpi = (icon, v, l) => `<div class="card kpi c3"><div class="k-ic">${ic(icon)}</div><div><div class="k-v">${v}</div><div class="k-l">${l}</div></div></div>`;
   c.innerHTML = `<div class="dash">
-    ${kpi('file', fmtNum(d.files), t('archivos en {n} carpetas', {n: fmtNum(d.folders)}))}
-    ${kpi('storage', fmtSize(d.used), d.quota ? t('usados de {size} ({pct} %)', {size: fmtSize(d.quota), pct: Math.round(d.used / d.quota * 100)}) : t('usados (sin límite)'))}
-    ${kpi('cloudUp', fmtSize(up30), t('subidos en 30 días ({n} archivos)', {n: fmtNum(upN)}))}
+    ${kpi('file', counted ? fmtNum(d.files) : '…', counted ? t('archivos en {n} carpetas', {n: fmtNum(d.folders)}) : t('archivos'))}
+    ${kpi('storage', counted ? fmtSize(d.used) : '…', d.quota && counted ? t('usados de {size} ({pct} %)', {size: fmtSize(d.quota), pct: Math.round(d.used / d.quota * 100)}) : t('usados (sin límite)'))}
+    ${kpi('cloudUp', counted ? fmtSize(up30) : '…', t('subidos en 30 días ({n} archivos)', {n: fmtNum(upN)}))}
     ${kpi('trash', fmtSize(d.trash.size), t('en la papelera') + ' · ' + t(d.shares === 1 ? '{n} compartido' : '{n} compartidos', {n: fmtNum(d.shares)}))}
 
     <div class="card c8"><div class="card-head"><div><h4>${t('Archivos subidos por día')}</h4><div class="sub">${t('Últimos 30 días')}</div></div>
       <div class="seg" id="upMode"><button data-m="count">${t('Archivos')}</button><button data-m="size">${t('Tamaño')}</button></div></div>
       <div id="upChart"></div></div>
-    <div class="card c4"><h4>${t('Uso del disco')}</h4><div class="sub">${t('{total} en total · {free} libres', {total: fmtSize(d.disk.total), free: fmtSize(d.disk.free)})}</div>${spaceDonut(d)}</div>
+    <div class="card c4"><h4>${t('Uso del disco')}</h4><div class="sub">${t('{total} en total · {free} libres', {total: fmtSize(d.disk.total), free: fmtSize(d.disk.free)})}</div>${spaceDonut(d)}${fillForecast(d)}</div>
 
-    <div class="card c6"><h4>${t('Tipos de archivo')}</h4><div class="sub">${t('Cuánto ocupa cada tipo')}</div>${kindBars(d.kinds)}</div>
-    <div class="card c6"><h4>${t('Estado de la Raspberry Pi')}</h4><div class="sub">${t('En directo, se actualiza cada 5 segundos')}</div><div id="liveBox"></div></div>
+    <div class="card c6"><h4>${t('Tipos de archivo')}</h4><div class="sub">${t('Cuánto ocupa cada tipo')}</div>${counted ? kindBars(d.kinds) : wait}</div>
+    <div class="card c6"><h4>${t('Estado del servidor')}</h4><div class="sub">${t('En directo, se actualiza cada 5 segundos')}</div><div id="liveBox"></div></div>
 
-    <div class="card c7"><h4>${t('Actividad reciente')}</h4><div class="sub">${t('Lo último que has hecho')}</div>${actionChips(d.actions)}${feedHtml(d.recent)}</div>
-    <div class="card c5"><h4>${t('Archivos más grandes')}</h4><div class="sub">${t('Los que más espacio ocupan')}</div>${largestHtml(d.largest)}</div>
+    <div class="card c7"><h4>${t('Carpetas que más ocupan')}</h4><div class="sub">${t('Pulsa una para abrirla')}</div>${counted ? folderBars(d.top_folders) : wait}</div>
+    <div class="card c5"><h4>${t('Archivos más grandes')}</h4><div class="sub">${t('Los que más espacio ocupan')}</div>${counted ? largestHtml(d.largest) : wait}</div>
+
+    <div class="card c12"><h4>${t('Actividad reciente')}</h4><div class="sub">${t('Lo último que has hecho')}</div>${actionChips(d.actions)}${feedHtml(d.recent)}</div>
     ${d.users ? `<div class="card c12"><h4>${t('Espacio por usuario')}</h4><div class="sub">${t('Solo lo ven los administradores')}</div>${usersBars(d.users)}</div>` : ''}
-  </div><div class="dash-foot">${t('Actualizado {time}', {time: new Date().toLocaleTimeString(LOCALE, {hour: '2-digit', minute: '2-digit'})})}</div>`;
+  </div><div class="dash-foot">${counted ? t('Archivos contados {when}', {when: ago(d.scanned_at)}) : ''}${d.scanning ? ' · ' + t('contando de nuevo…') : ''}</div>`;
+  if (d.scanning) pollPanel();
   paintUploads(); paintLive();
   $('#upMode').onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return; panelMode = m; try { localStorage.setItem('dp-panel-mode', m); } catch (er) {} paintUploads(); };
+  c.querySelectorAll('[data-folder]').forEach(el => el.onclick = () => go('drive', el.dataset.folder));
   c.querySelectorAll('[data-open]').forEach(el => el.onclick = () => { const p = el.dataset.open; go('drive', p.split('/').slice(0, -1).join('/')); });
 }
 
@@ -1774,12 +1795,25 @@ function spaceDonut(d) {
     off += len; return len > 0 ? a : '';
   }).join('');
   return `<div class="donut-row"><div class="donut"><svg viewBox="0 0 150 150">${arcs}</svg><div class="mid"><b>${Math.round(d.disk.used / tot * 100)} %</b><span>${t('ocupado')}</span></div></div>
-    <div class="legend">${segs.map(([n, v, col]) => `<div><i class="sw" style="background:${col}"></i>${n}<b>${fmtSize(v)}</b></div>`).join('')}</div></div>`;
+    <div class="legend">${segs.map(([n, v, col]) => `<div><i class="sw" style="background:${col}"></i>${n}<b>${d.used == null && v !== d.disk.free ? '…' : fmtSize(v)}</b></div>`).join('')}</div></div>`;  // «…» = aún sin contar
+}
+
+// Cuándo se llenará el disco si sigue entrando lo mismo que la última semana (solo administradores)
+function fillForecast(d) {
+  if (!d.daily_growth) return '';
+  const days = Math.floor(d.disk.free / d.daily_growth);
+  if (days > 365) return '';
+  return `<div class="forecast ${days < 14 ? 'crit' : days < 60 ? 'warn' : ''}">${ic(days < 60 ? 'warn' : 'chart')}<span>${t(days === 1 ? 'Entran {size} al día. A este ritmo, el disco se llena en {n} día.' : 'Entran {size} al día. A este ritmo, el disco se llena en unos {n} días.', {size: fmtSize(d.daily_growth), n: fmtNum(days)})}</span></div>`;
+}
+function folderBars(rows) {
+  if (!rows.length) return `<div class="dash-empty">${t('Todavía no hay carpetas.')}</div>`;
+  return hbars(rows.map(r => ({label: r.path.split('/').pop(), icon: ic('folder', 'ic-folder'), v: r.size, vl: fmtSize(r.size), folder: r.path,
+    tip: `<div class='tt'>${esc('/' + r.path)}</div><b>${fmtNum(r.count)}</b> ${t('archivos')} · <b>${fmtSize(r.size)}</b>`})));
 }
 
 function hbars(rows) {
   const max = Math.max(1, ...rows.map(r => r.v));
-  return `<div class="hbars">${rows.map(r => `<div class="hb" data-tip="${esc(r.tip)}"><div class="l">${r.icon}<span>${esc(r.label)}</span></div><div class="track"><div style="width:${r.v / max * 100}%"></div></div><div class="v">${r.vl}</div></div>`).join('')}</div>`;
+  return `<div class="hbars">${rows.map(r => `<div class="hb${r.folder ? ' wide' : ''}"${r.folder ? ` data-folder="${esc(r.folder)}"` : ''} data-tip="${esc(r.tip)}"><div class="l">${r.icon}<span>${esc(r.label)}</span></div><div class="track"><div style="width:${r.v / max * 100}%"></div></div><div class="v">${r.vl}</div></div>`).join('')}</div>`;
 }
 function kindBars(kinds) {
   if (!kinds.length) return `<div class="dash-empty">${t('Todavía no hay archivos.')}</div>`;
@@ -1789,8 +1823,8 @@ function kindBars(kinds) {
     tip: `<div class='tt'>${kindName(k.kind)}</div><b>${fmtNum(k.count)}</b> ${t('archivos')} · <b>${fmtSize(k.size)}</b>`})));
 }
 function usersBars(users) {
-  return hbars(users.map(u => ({label: u.username, icon: avatarHtml(u.username, u.avatar, 'sm'), v: u.used, vl: fmtSize(u.used),
-    tip: `<div class='tt'>${esc(u.username)}</div><b>${fmtSize(u.used)}</b>${u.quota ? ' ' + t('de') + ' ' + fmtSize(u.quota) : ' ' + t('(sin límite)')}`})));
+  return hbars(users.map(u => ({label: u.username, icon: avatarHtml(u.username, u.avatar, 'sm'), v: u.used || 0, vl: u.used == null ? '…' : fmtSize(u.used),
+    tip: `<div class='tt'>${esc(u.username)}</div><b>${u.used == null ? '…' : fmtSize(u.used)}</b>${u.quota ? ' ' + t('de') + ' ' + fmtSize(u.quota) : ' ' + t('(sin límite)')}`})));
 }
 function actionChips(a) {
   const ks = Object.keys(ACT).filter(k => a[k]);

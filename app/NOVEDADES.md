@@ -5,6 +5,13 @@
      La traducción al inglés está en NOVEDADES.en.md (mismas versiones, mismo orden).
      La app de Android tiene sus propias novedades en android/src/main/res/raw/novedades.md. -->
 
+## 1.0.33
+
+- **El panel de actividad se abre al momento**, aunque tengas cientos de miles de archivos. Antes, cada vez que lo abrías, el servidor recorría todo el disco y podía tardar más de medio minuto. Ahora enseña el último recuento y lo pone al día solo.
+- **Carpetas que más ocupan:** el panel te dice qué carpetas se llevan el espacio. Pulsa una para abrirla.
+- **Cuándo se llenará el disco:** si eres administrador, ves cuánto entra al día y cuántos días quedan a ese ritmo.
+- Los datos de espacio del menú y de Usuarios tampoco hacen esperar.
+
 ## 1.0.32
 
 - **Se ve cualquier imagen:** ahora salen con su vista previa, y se abren en grande, las WebP, AVIF, HEIC (iPhone), TIFF, SVG, JPEG XL, PSD de Photoshop, iconos y las fotos RAW de las cámaras. Antes algunas solo salían con un icono.
