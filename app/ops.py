@@ -1,6 +1,6 @@
 """Operaciones compartidas por la web y por WebDAV (papelera y compartidos)."""
 import os, secrets, time
-from . import db
+from . import db, retention
 from .fsutil import user_root, trash_root, safe_path, clean_rel, dir_size, changed
 
 
@@ -18,6 +18,7 @@ def move_to_trash(username: str, rel: str) -> bool:
     db.run("INSERT INTO trash(username,orig_path,trash_name,is_dir,size,deleted_at) VALUES(?,?,?,?,?,?)",
            username, rel, tname, int(isdir), size, time.time())
     db.run("DELETE FROM shares WHERE owner=? AND (path=? OR path LIKE ?)", username, rel, rel + "/%")
+    retention.moved(username, rel, None)
     db.log(username, "delete", rel, size)
     changed(username)
     return True
@@ -29,6 +30,7 @@ def fix_shares(owner: str, old: str, new: str):
     for s in db.q("SELECT id,path FROM shares WHERE owner=?", owner):
         if s["path"] == old or s["path"].startswith(old + "/"):
             db.run("UPDATE shares SET path=? WHERE id=?", new + s["path"][len(old):], s["id"])
+    retention.moved(owner, old, new)
     changed(owner)
 
 

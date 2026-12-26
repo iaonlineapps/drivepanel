@@ -797,5 +797,16 @@
  "Estado del servidor": "Server status",
  "Pulsa una para abrirla": "Click one to open it",
  "Todavía no hay carpetas.": "No folders yet.",
- "contando de nuevo…": "counting again…"
+ "contando de nuevo…": "counting again…",
+ "Limpiar copias viejas…": "Clean up old backups…",
+ "Guardar solo las últimas copias": "Keep only the latest backups",
+ "Para carpetas donde un programa deja cada día una copia de seguridad en una carpeta con la fecha (por ejemplo, 2026-12-25). DrivePanel borra solo las más viejas y así no se llena el disco.": "For folders where a program leaves a backup every day in a folder named with the date (for example, 2026-12-25). DrivePanel deletes the oldest ones by itself so the disk doesn't fill up.",
+ "Ahora hay {n} copia con fecha": "There is {n} dated backup now",
+ "Ahora hay {n} copias con fecha": "There are {n} dated backups now",
+ "Las {n} últimas": "The latest {n}",
+ "Guardar todas": "Keep all",
+ "No se borra nada.": "Nothing is deleted.",
+ "Al guardar se borra para siempre {n} copia: {from}.": "Saving permanently deletes {n} backup: {from}.",
+ "Al guardar se borran para siempre {n} copias: de {from} a {to}.": "Saving permanently deletes {n} backups: from {from} to {to}.",
+ "Ahora no sobra ninguna. Las viejas se borrarán para siempre cuando lleguen nuevas. Lo demás de la carpeta no se toca.": "There are none to delete now. Old ones will be permanently deleted as new ones arrive. Everything else in the folder is left alone."
 }

@@ -7,10 +7,10 @@ from fastapi import FastAPI, HTTPException, Request, Depends, Query, WebSocket, 
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.exception_handlers import http_exception_handler
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import alerts, db, limits, ops, scan, settings
+from . import alerts, db, limits, ops, retention, scan, settings
 from .i18n import tr, lang_of, norm as norm_lang
 from .version import VERSION
 from .config import STORAGE, TRASH, TMP, CONFIG, ARCHIVE, ALLOW_REGISTER
@@ -108,6 +108,10 @@ async def _cleaner():
     while True:
         try:
             await asyncio.to_thread(_clean_old_parts, True)
+        except Exception:
+            pass
+        try:
+            await asyncio.to_thread(retention.clean_all)
         except Exception:
             pass
         await asyncio.sleep(3600)
@@ -1182,6 +1186,32 @@ async def props(paths: list[str] = Query(...), share: int | None = None, u=Depen
     return await asyncio.to_thread(work)
 
 
+# --- limpieza automatica de copias de seguridad (ver retention.py) ---------------
+class Retention(BaseModel):
+    path: str
+    keep: int = Field(ge=0, le=retention.KEEP_RANGE[1])  # 0 = sin limpieza
+
+
+@app.get("/api/retention")
+def retention_get(path: str, u=Depends(current_user)):
+    rel = clean_rel(path)
+    p = safe_path(user_root(u["username"]), rel)
+    if not rel or not p.is_dir():
+        raise HTTPException(404, "No encontrado")
+    return {"keep": retention.rules(u["username"]).get(rel, 0), "copies": retention.split(p, 10**6)[0]}
+
+
+@app.post("/api/retention")
+async def retention_set(b: Retention, u=Depends(current_user)):
+    rel = clean_rel(b.path)
+    if not rel or not safe_path(user_root(u["username"]), rel).is_dir():
+        raise HTTPException(404, "No encontrado")
+    retention.set_rule(u["username"], rel, b.keep)
+    if b.keep:  # se limpia ya, sin esperar a la vuelta de cada hora (y sin hacer esperar a la web)
+        asyncio.get_running_loop().run_in_executor(None, retention.clean, u["username"])
+    return {"ok": True}
+
+
 # --- renombrar / mover / papelera ---------------------------------------------
 class Rename(BaseModel):
     path: str
@@ -1619,6 +1649,7 @@ def admin_delete(uid: int, files: int = 0, a=Depends(admin_user)):
     db.run("DELETE FROM shares WHERE owner=? OR target=?", name, name)
     db.run("DELETE FROM trash WHERE username=?", name)
     db.run("DELETE FROM users WHERE id=?", uid)
+    retention.forget(name)
     (AVATARS / f"{uid}.jpg").unlink(missing_ok=True)
     archived = None
     if files:

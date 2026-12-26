@@ -246,6 +246,7 @@ table.list{width:100%;border-collapse:collapse}
   .toolbar,.content{margin-right:0;border-radius:0}
   .content{margin:0;padding:4px 12px 90px}
   .toolbar{padding:4px 8px 4px 12px}
+  .selbar:not(.hidden)~.view-btns{display:none} /* con algo seleccionado no caben: ensanchaban la página */
   .crumbs{font-size:17px}
   .grid,.folders{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
   .file-card .thumb{height:120px}
@@ -611,3 +612,5 @@ input.secret{-webkit-text-security:disc;text-security:disc}
 .boot-msg{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
 .boot-spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:bootspin .9s linear infinite}
 @keyframes bootspin{to{transform:rotate(360deg)}}
+.ret-info{font-size:13px;color:var(--muted)}
+.ret-info.danger{color:var(--danger)}
