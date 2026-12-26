@@ -2,15 +2,18 @@ import hashlib, mimetypes, os, threading, time
 from pathlib import Path
 from fastapi import HTTPException
 from .config import STORAGE, TRASH, CACHE
+from . import images
+from .images import IMAGE_EXT, PHOTO_EXT  # noqa: F401
+from .version import VERSION
 
-IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".heic", ".heif"}
 VIDEO_EXT = {".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi", ".3gp", ".ogv",
              ".wmv", ".flv", ".mpg", ".mpeg", ".mts", ".m2ts", ".vob", ".rmvb"}
 # tipos que Python no conoce bien (o confunde) y que hacen falta para el reproductor
 for _t, _e in (("video/3gpp", ".3gp"), ("video/mp4", ".m4v"), ("video/ogg", ".ogv"), ("audio/mp4", ".m4a"),
-               ("audio/ogg", ".opus"), ("audio/flac", ".flac"), ("video/mp2t", ".mts"), ("video/mp2t", ".m2ts")):
+               ("audio/ogg", ".opus"), ("audio/flac", ".flac"), ("video/mp2t", ".mts"), ("video/mp2t", ".m2ts"),
+               ("image/webp", ".webp"), ("image/avif", ".avif"), ("image/jxl", ".jxl"), ("image/jpeg", ".jfif"),
+               ("image/svg+xml", ".svg")):
     mimetypes.add_type(_t, _e)
-THUMB_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"}
 
 
 def user_root(username: str) -> Path:
@@ -245,28 +248,27 @@ def set_thumb_workers(n: int):
 
 
 def thumbnail(p: Path, size=320) -> Path | None:
-    if p.suffix.lower() not in THUMB_EXT:
+    """JPEG pequeño (o mediano, para el visor) de una imagen o de la primera pagina de un PDF."""
+    ext = p.suffix.lower()
+    if ext in images.SVG_EXT:
+        return None  # los .svg los dibuja el navegador (ver /api/thumb)
+    if ext not in IMAGE_EXT and ext not in images.PDF_EXT and not images.looks_like_image(p):
         return None
     st = p.stat()
     key = hashlib.sha1(f"{p}|{st.st_mtime}|{st.st_size}|{size}".encode()).hexdigest()
     out = CACHE / "thumbs" / key[:2] / f"{key}.jpg"
     if out.exists():
         return out
-    from PIL import Image, ImageOps
+    # un PDF que no se puede dibujar (con contraseña, roto) no se vuelve a intentar en esta version
+    bad = out.with_suffix(f".no-{VERSION}")
+    if bad.exists():
+        return None
     with _thumb_sem:
         if out.exists():
             return out
         out.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            with Image.open(p) as im:
-                im.draft("RGB", (size * 2, size * 2))  # JPEG: decodifica reducido (rapido)
-                im = ImageOps.exif_transpose(im)
-                im.thumbnail((size, size))
-                if im.mode not in ("RGB", "L"):
-                    im = im.convert("RGB")
-                tmp = out.with_suffix(".tmp")
-                im.save(tmp, "JPEG", quality=78)
-                os.replace(tmp, out)
-        except Exception:
-            return None
-    return out
+        if images.render(p, out, size):
+            return out
+        if images.is_pdf(p):
+            bad.touch()
+    return None

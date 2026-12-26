@@ -1557,3 +1557,4 @@ const OFFICE = (() => {
 
   return {can: it => !!typeOf(it), open, create, isOpen: () => !!O, close};
 })();
+window.OFFICE = OFFICE;  // un const no se cuelga solo de window, y app.js lo busca ahi

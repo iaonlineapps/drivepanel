@@ -2,6 +2,13 @@
 
 <!-- Newest version on top. Same versions and order as NOVEDADES.md (Spanish). -->
 
+## 1.0.32
+
+- **See any image:** WebP, AVIF, HEIC (iPhone), TIFF, SVG, JPEG XL, Photoshop PSD, icons and RAW camera photos now show a preview and open full size. Some of them used to show just an icon.
+- **The file name doesn't matter:** many images downloaded from the internet say .webp but are something else inside, or have no extension. DrivePanel looks at the content and shows them anyway.
+- **PDFs show their first page** in the grid, so you can recognise them without opening them.
+- **PDFs open in DrivePanel's own viewer** (zoom, print, write and sign) instead of the browser's, which stayed blank on some devices. The same goes for Word, Excel and other documents.
+
 ## 1.0.31
 
 - **Even faster downloads away from home:** the browser was squeezing all connections into a single one, and over 5G a single connection is slow. Large files now download over 8 truly separate connections, to get close to your line's maximum.

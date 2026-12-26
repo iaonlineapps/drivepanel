@@ -14,9 +14,10 @@ from . import alerts, db, limits, ops, settings
 from .i18n import tr, lang_of, norm as norm_lang
 from .version import VERSION
 from .config import STORAGE, TRASH, TMP, CONFIG, ARCHIVE, ALLOW_REGISTER
+from .images import SVG_EXT
 from .fsutil import (user_root, trash_root, safe_path, valid_name, unique_path, entry,
                      walk_files, usage, usage_quick, add_usage, invalidate, changed, thumbnail, clean_rel,
-                     tree, tree_entry, IMAGE_EXT, VIDEO_EXT, kind)
+                     tree, tree_entry, PHOTO_EXT, VIDEO_EXT, kind)
 
 
 @asynccontextmanager
@@ -606,7 +607,7 @@ PHOTO_DEFAULT_DIRS = ("Fotos del móvil", "Del móvil", "Fotos", "Camera", "DCIM
 
 
 def _photo_files(username):
-    exts = IMAGE_EXT | VIDEO_EXT
+    exts = PHOTO_EXT | VIDEO_EXT
     return [t for t in tree(username) if not t[2] and os.path.splitext(t[1])[1].lower() in exts]
 
 
@@ -658,7 +659,7 @@ async def photo_albums(u=Depends(current_user)):
         a["count"] += 1
         a["mtime"] = max(a["mtime"], t[4])
         ext = os.path.splitext(t[1])[1].lower()
-        if ext in IMAGE_EXT and ext not in (".heic", ".heif") and t[4] >= a["cover_mtime"]:
+        if ext in PHOTO_EXT and t[4] >= a["cover_mtime"]:
             a["cover"], a["cover_mtime"] = t[0], t[4]
     out = sorted(albums.values(), key=lambda a: a["mtime"], reverse=True)
     for a in out:
@@ -974,15 +975,39 @@ async def ws_file(ws: WebSocket):
         pass
 
 
-@app.get("/api/thumb")
-async def thumb(path: str, share: int | None = None, u=Depends(current_user)):
+VIEW_SIZE = 2560  # lado mayor de la imagen convertida que enseña el visor
+
+
+def _svg(p: Path):
+    """Un .svg tal cual, pero sin poder ejecutar nada ni pedir nada fuera."""
+    headers = {"Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:",
+               "Cache-Control": "private, no-cache"}
+    if p.suffix.lower() == ".svgz":
+        headers["Content-Encoding"] = "gzip"
+    return FileResponse(p, media_type="image/svg+xml", headers=headers)
+
+
+async def _picture(path, share, u, size, cache):
     _, p, _ = resolve(u, path, share)
     if not p.is_file():
         raise HTTPException(404)
-    t = await asyncio.to_thread(thumbnail, p)
+    if p.suffix.lower() in SVG_EXT:
+        return _svg(p)
+    t = await asyncio.to_thread(thumbnail, p, size)
     if not t:
         raise HTTPException(415)
-    return FileResponse(t, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=604800"})
+    return FileResponse(t, media_type="image/jpeg", headers={"Cache-Control": cache})
+
+
+@app.get("/api/thumb")
+async def thumb(path: str, share: int | None = None, u=Depends(current_user)):
+    return await _picture(path, share, u, 320, "private, max-age=604800")
+
+
+@app.get("/api/view")
+async def view_image(path: str, share: int | None = None, u=Depends(current_user)):
+    """La imagen en grande, convertida a JPEG, para los formatos que el navegador no entiende."""
+    return await _picture(path, share, u, VIEW_SIZE, "private, no-cache")
 
 
 class _Pipe:
