@@ -338,6 +338,7 @@ table.list{width:100%;border-collapse:collapse}
 /* barras horizontales (tipos, usuarios) */
 .hbars{display:flex;flex-direction:column;gap:10px}
 .hb{display:grid;grid-template-columns:120px 1fr 70px;align-items:center;gap:10px;font-size:13px;cursor:default}
+.hb.wide{grid-template-columns:190px 1fr 70px;cursor:pointer}
 .hb .l{display:flex;align-items:center;gap:8px;min-width:0}
 .hb .l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hb .track{height:10px;background:var(--panel);border-radius:5px;overflow:hidden}
@@ -371,6 +372,9 @@ table.list{width:100%;border-collapse:collapse}
 .chip{background:var(--panel);border-radius:999px;padding:4px 10px;font-size:12px;color:var(--muted)}
 .chip b{color:var(--text);font-variant-numeric:tabular-nums}
 .dash-empty{color:var(--muted);font-size:13px;padding:24px 0;text-align:center}
+.forecast{display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--panel);font-size:13px;line-height:1.4}
+.forecast>i{width:18px;height:18px;flex:none;margin-top:1px}
+.forecast.warn>i{color:#e8890c}.forecast.crit>i{color:var(--danger)}
 .dash-foot{color:var(--muted);font-size:12px;text-align:right;padding:4px 0 12px}
 
 /* tooltip de los graficos */
@@ -397,6 +401,7 @@ table.list{width:100%;border-collapse:collapse}
   .card{padding:14px}
   .kpi{padding:12px;gap:10px}.kpi .k-ic{width:36px;height:36px}.kpi .k-v{font-size:19px}
   .hb{grid-template-columns:90px 1fr 60px}
+  .hb.wide{grid-template-columns:140px 1fr 60px}
   .vbars{height:150px}
 }
 

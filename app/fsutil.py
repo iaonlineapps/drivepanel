@@ -128,60 +128,31 @@ def dir_size(path: Path) -> int:
     return total
 
 
-# --- uso por usuario (con cache) ---------------------------------------------
-_usage = {}
-_usage_lock = threading.Lock()
-
-
+# --- uso por usuario (ver scan.py, que es quien recorre el disco) -------------
 def usage(username: str) -> int:
-    with _usage_lock:
-        hit = _usage.get(username)
-        if hit and hit[0] > time.time():
-            return hit[1]
-    total = dir_size(STORAGE / username) + dir_size(TRASH / username)
-    with _usage_lock:
-        _usage[username] = (time.time() + 300, total)
-    return total
-
-
-_usage_busy = set()
+    """Lo que ocupa un usuario (archivos y papelera). Solo espera a recorrer el disco si
+    no se sabe o si ha habido cambios que no se han podido sumar; si no, contesta al momento."""
+    from . import scan
+    return scan.used(username, wait=True)
 
 
 def usage_quick(username: str):
-    """Para /api/me (lo primero que pide la web al abrirse): contesta al momento con el
-    último total conocido, aunque esté caducado, y lo recalcula en segundo plano. Sumar
-    todo el disco de un usuario (cientos de GB, miles de fotos) puede tardar muchos
-    segundos con el disco «frío», y mientras tanto la web se quedaba en blanco.
-    Devuelve None si aún no se había calculado nunca."""
-    with _usage_lock:
-        hit = _usage.get(username)
-        if hit and hit[0] > time.time():
-            return hit[1]
-        if username in _usage_busy:
-            return hit[1] if hit else None
-        _usage_busy.add(username)
-
-    def work():
-        try:
-            usage(username)
-        finally:
-            with _usage_lock:
-                _usage_busy.discard(username)
-    threading.Thread(target=work, daemon=True, name=f"usage-{username}").start()
-    return hit[1] if hit else None
+    """Ultimo total conocido, sin esperar nunca (None si aun no se ha calculado). Es lo que
+    usan /api/me y los paneles: con cientos de miles de archivos, recorrer el disco «frio»
+    tarda medio minuto y mientras tanto la web se quedaba en blanco."""
+    from . import scan
+    return scan.used(username, wait=False)
 
 
 def add_usage(username: str, delta: int):
-    with _usage_lock:
-        hit = _usage.get(username)
-        if hit:
-            _usage[username] = (hit[0], max(0, hit[1] + delta))
+    from . import scan
+    scan.add(username, delta)
     changed(username)
 
 
 def invalidate(username: str):
-    with _usage_lock:
-        _usage.pop(username, None)
+    from . import scan
+    scan.invalidate(username)
     changed(username)
 
 

@@ -10,13 +10,13 @@ from fastapi.exception_handlers import http_exception_handler
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import alerts, db, limits, ops, settings
+from . import alerts, db, limits, ops, scan, settings
 from .i18n import tr, lang_of, norm as norm_lang
 from .version import VERSION
 from .config import STORAGE, TRASH, TMP, CONFIG, ARCHIVE, ALLOW_REGISTER
 from .images import SVG_EXT
 from .fsutil import (user_root, trash_root, safe_path, valid_name, unique_path, entry,
-                     walk_files, usage, usage_quick, add_usage, invalidate, changed, thumbnail, clean_rel,
+                     walk_files, usage, usage_quick, add_usage, changed, thumbnail, clean_rel,
                      tree, tree_entry, PHOTO_EXT, VIDEO_EXT, kind)
 
 
@@ -74,7 +74,8 @@ def archive_user_dirs(name: str) -> str | None:
                 dest.mkdir(parents=True, exist_ok=True)
             shutil.move(str(src), str(dest / sub))
     _drop_parts(name)
-    invalidate(name)
+    scan.forget(name)
+    changed(name)
     return dest.name if dest else None
 
 
@@ -1281,7 +1282,7 @@ def _purge(username, rows):
             p.unlink()
         db.run("DELETE FROM trash WHERE id=?", r["id"])
         db.log(username, "purge", r["orig_path"], r["size"])
-    invalidate(username)
+    add_usage(username, -sum(r["size"] or 0 for r in rows))
 
 
 @app.post("/api/trash/delete")
@@ -1498,98 +1499,46 @@ def stats(u=Depends(current_user)):
     last = _history[-1] if _history else {}
     return {"cpu": last.get("cpu"), "temp": _temp(), "mem": _mem(),
             "disk": {"total": du.total, "used": du.used, "free": du.free},
-            "used": usage(u["username"]), "quota": u["quota"], "disk_alert": alerts.for_user(u)}
+            "used": usage_quick(u["username"]), "quota": u["quota"], "disk_alert": alerts.for_user(u)}
 
 
 # --- panel de actividad -------------------------------------------------------------
-_dash_cache = {}
-DASH_DAYS = 30
-
-
-def _scan_user(username: str) -> dict:
-    """Recorre los archivos del usuario una vez: tipos, mas grandes y llegadas por dia.
-    Se guarda 2 minutos en memoria para no castigar la tarjeta SD / el disco de la Pi."""
-    hit = _dash_cache.get(username)
-    last = db.q1("SELECT MAX(at) t FROM activity WHERE username=?", username)["t"] or 0
-    if hit and hit[0] > time.time() and last <= hit[2]:  # si ha habido cambios, se vuelve a contar
-        return hit[1]
-    t0 = time.time()
-    root = user_root(username)
-    kinds, largest, days = {}, [], {}
-    files = folders = 0
-    start = time.time() - DASH_DAYS * 86400
-    stack = [root]
-    while stack:
-        d = stack.pop()
-        try:
-            with os.scandir(d) as it:
-                for e in it:
-                    if e.name.startswith("."):
-                        continue
-                    try:
-                        if e.is_dir(follow_symlinks=False):
-                            folders += 1
-                            stack.append(e.path)
-                            continue
-                        if not e.is_file(follow_symlinks=False):
-                            continue
-                        st = e.stat(follow_symlinks=False)
-                    except OSError:
-                        continue
-                    files += 1
-                    k = kind(e.name)
-                    c = kinds.setdefault(k, [0, 0])
-                    c[0] += 1
-                    c[1] += st.st_size
-                    largest.append((st.st_size, e.path))
-                    if len(largest) > 64:
-                        largest.sort(reverse=True)
-                        del largest[8:]
-                    # ctime = cuando llego el archivo al disco (la subida conserva la fecha original en mtime)
-                    if st.st_ctime >= start:
-                        day = time.strftime("%Y-%m-%d", time.localtime(st.st_ctime))
-                        c = days.setdefault(day, [0, 0])
-                        c[0] += 1
-                        c[1] += st.st_size
-        except OSError:
-            continue
-    largest.sort(reverse=True)
-    out = {"files": files, "folders": folders,
-           "kinds": [{"kind": k, "count": v[0], "size": v[1]} for k, v in sorted(kinds.items(), key=lambda x: -x[1][1])],
-           "largest": [entry(Path(p), root) for _, p in largest[:5]],
-           "days": days}
-    _dash_cache[username] = (time.time() + 120, out, t0)
-    return out
-
-
 @app.get("/api/dashboard")
 async def dashboard(u=Depends(current_user)):
     username = u["username"]
-    scan = await asyncio.to_thread(_scan_user, username)
+    # Nunca se espera a recorrer el disco entero (puede tardar medio minuto): se enseña el
+    # ultimo recuento y, si hay uno en marcha, la web vuelve a preguntar cuando acabe.
+    data, scanning = await asyncio.to_thread(scan.get, username, 0.6)
+    counted = data or {"files": None, "folders": None, "kinds": [], "largest": [], "top_folders": [],
+                       "days": {}, "used": None, "at": None}
     today = time.time()
     series = []
-    for i in range(DASH_DAYS - 1, -1, -1):
+    for i in range(scan.DAYS - 1, -1, -1):
         day = time.strftime("%Y-%m-%d", time.localtime(today - i * 86400))
-        c = scan["days"].get(day, [0, 0])
+        c = counted["days"].get(day, [0, 0])
         series.append({"day": day, "count": c[0], "size": c[1]})
-    since = today - DASH_DAYS * 86400
+    since = today - scan.DAYS * 86400
     acts = db.q("SELECT action, COUNT(*) n FROM activity WHERE username=? AND at>=? GROUP BY action", username, since)
     recent = db.q("SELECT action,path,size,at FROM activity WHERE username=? ORDER BY at DESC LIMIT 25", username)
     trash = db.q1("SELECT COUNT(*) n, COALESCE(SUM(size),0) s FROM trash WHERE username=?", username)
     shares_n = db.q1("SELECT COUNT(*) n FROM shares WHERE owner=?", username)["n"]
     du = shutil.disk_usage(STORAGE)
-    out = {"files": scan["files"], "folders": scan["folders"], "kinds": scan["kinds"],
-           "largest": scan["largest"], "uploads": series,
+    out = {"files": counted["files"], "folders": counted["folders"], "kinds": counted["kinds"],
+           "largest": counted["largest"], "top_folders": counted["top_folders"], "uploads": series,
+           "scanning": scanning, "scanned_at": counted["at"],
            "actions": {r["action"]: r["n"] for r in acts},
            "recent": [dict(r) | {"kind": kind(r["path"].split(" → ")[0].removesuffix(" (enlace)"))} for r in recent],
            "trash": {"count": trash["n"], "size": trash["s"]}, "shares": shares_n,
-           "used": usage(username), "quota": u["quota"],
+           "used": counted["used"], "quota": u["quota"],
            "disk": {"total": du.total, "used": du.used, "free": du.free},
            "history": _history}
     if u["is_admin"]:
         rows = db.q("SELECT id,username,quota FROM users WHERE status='approved' ORDER BY username")
-        out["users"] = sorted(({"username": r["username"], "used": usage(r["username"]), "quota": r["quota"],
-                                "avatar": avatar_version(r["id"])} for r in rows), key=lambda x: -x["used"])
+        out["users"] = sorted(({"username": r["username"], "used": usage_quick(r["username"]), "quota": r["quota"],
+                                "avatar": avatar_version(r["id"])} for r in rows), key=lambda x: -(x["used"] or 0))
+        # lo que entra al dia entre todos: sirve para avisar de cuando se llenara el disco
+        scans = [scan.get(r["username"])[0] for r in rows]
+        out["daily_growth"] = scan.daily_growth(scans) if all(scans) else None
     return out
 
 
@@ -1597,7 +1546,7 @@ async def dashboard(u=Depends(current_user)):
 @app.get("/api/admin/users")
 def admin_users(a=Depends(admin_user)):
     rows = db.q("SELECT id,username,is_admin,status,quota,created FROM users ORDER BY status='pending' DESC, username")
-    return {"users": [dict(r) | {"used": usage(r["username"]), "avatar": avatar_version(r["id"])} for r in rows]}
+    return {"users": [dict(r) | {"used": usage_quick(r["username"]), "avatar": avatar_version(r["id"])} for r in rows]}
 
 
 class NewUser(BaseModel):
@@ -1676,7 +1625,8 @@ def admin_delete(uid: int, files: int = 0, a=Depends(admin_user)):
         shutil.rmtree(STORAGE / name, ignore_errors=True)
         shutil.rmtree(TRASH / name, ignore_errors=True)
         _drop_parts(name)
-        invalidate(name)
+        scan.forget(name)
+        changed(name)
     else:
         archived = archive_user_dirs(name)
     db.clear_auth_cache()
